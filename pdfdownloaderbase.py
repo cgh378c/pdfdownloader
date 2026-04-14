@@ -202,8 +202,14 @@ class BaseLiteratureSearcher:
                 logging.error(f"API认证失败: {str(e)}")
                 return {}
             elif response.status_code == 403:
-                logging.error(f"API权限不足: {str(e)}")
-                return {}
+                if retry_count < self.max_retries:
+                    wait_time = (2 ** retry_count) * self.rate_limit + random.uniform(0, 2)
+                    logging.warning(f"403权限不足，等待 {wait_time:.2f} 秒后重试...")
+                    sleep(wait_time)
+                    return self._make_request(url, params, headers, retry_count + 1)
+                else:
+                    logging.error(f"403权限不足，达到最大重试次数: {str(e)}")
+                    return {}
             elif response.status_code >= 500:
                 # 服务器错误，可以重试
                 if retry_count < self.max_retries:
@@ -623,8 +629,14 @@ class SemanticScholarSearcher(BaseLiteratureSearcher):
                 logging.error(f"API认证失败: {str(e)}")
                 return {}
             elif response.status_code == 403:
-                logging.error(f"API权限不足: {str(e)}")
-                return {}
+                if retry_count < self.max_retries:
+                    wait_time = (2 ** retry_count) * self.rate_limit + random.uniform(0, 2)
+                    logging.warning(f"403权限不足，等待 {wait_time:.2f} 秒后重试...")
+                    sleep(wait_time)
+                    return self._make_request(url, params, headers, retry_count + 1)
+                else:
+                    logging.error(f"403权限不足，达到最大重试次数: {str(e)}")
+                    return {}
             elif response.status_code >= 500:
                 # 服务器错误，可以重试
                 if retry_count < self.max_retries:
@@ -1056,6 +1068,45 @@ class RateLimiter:
                 sleep_time = self.rate_limit - time_since_last_request
                 sleep(sleep_time)
             self._last_request_time = time.time()
+
+
+class AdaptiveRateLimiter(RateLimiter):
+    """自适应速率限制器，根据错误率动态调整"""
+
+    def __init__(self, rate_limit: float = 1.0):
+        super().__init__(rate_limit)
+        self.original_rate_limit = rate_limit
+        self.error_count = 0
+        self.request_count = 0
+        self.error_rate_threshold = 0.3  # 错误率超过30%时增加延迟
+        self.success_rate_threshold = 0.1  # 错误率低于10%时逐步恢复
+
+    def wait(self):
+        """执行频率控制等待，根据错误率自适应调整"""
+        # 计算当前错误率
+        if self.request_count > 5:  # 减少样本要求，更快响应
+            current_error_rate = self.error_count / self.request_count
+            if current_error_rate > self.error_rate_threshold:
+                # 错误率过高，临时增加速率限制
+                self.rate_limit = min(self.original_rate_limit * 2, 5.0)  # 降低最大延迟
+                logging.info(f"错误率过高({current_error_rate:.1%})，增加速率限制到 {self.rate_limit:.1f}秒")
+            elif current_error_rate < self.success_rate_threshold and self.request_count > 10:
+                # 错误率很低，逐步恢复原始速率
+                self.rate_limit = max(self.rate_limit * 0.9, self.original_rate_limit)
+                if abs(self.rate_limit - self.original_rate_limit) < 0.05:
+                    self.rate_limit = self.original_rate_limit
+                    logging.info("恢复原始速率限制")
+
+        super().wait()
+        self.request_count += 1
+
+    def report_error(self):
+        """报告错误，用于自适应调整"""
+        self.error_count += 1
+
+    def report_success(self):
+        """报告成功"""
+        # 可以在这里添加更复杂的逻辑，比如根据成功次数逐步降低延迟
 
 
 class OxfordPDFExtractor:
