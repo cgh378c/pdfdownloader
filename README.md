@@ -1,3 +1,1 @@
-PDF下载器的基类编写于pdfdownloaderbase.py
-robust_pdf_downloader.py整合基类的功能，实现意图检索、id检索以及文献OA分类
-example_usage.py为使用实例文件
+pdf下载类已打包放入pdfdownloader文件夹
