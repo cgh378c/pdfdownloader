@@ -79,7 +79,8 @@ def example_basic_search_with_stats():
             "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",  # 您的NCBI API KEY
             "rate_limit": 2.0,  # 增加速率限制到2秒，减少403错误
             "max_retries": 5,  # 增加重试次数
-            "timeout": 60  # 增加超时时间
+            "timeout": 60,  # 增加超时时间
+            "use_scihub": True  # 使用 Sci-Hub 兜底策略
         }
 
         downloader = RobustUnifiedPDFDownloader(config)
@@ -138,7 +139,8 @@ def example_alternative_sources():
     try:
         config = {
             "pdf_download_dir": "example_alternative_downloads",
-            "rate_limit": 3.0  # 更严格的速率限制
+            "rate_limit": 3.0,  # 更严格的速率限制
+            "use_scihub": True  # 使用 Sci-Hub 兜底策略
         }
 
         downloader = RobustUnifiedPDFDownloader(config)
@@ -174,7 +176,8 @@ def example_journal_specific_strategy():
 
     config = {
         "pdf_download_dir": "example_journal_downloads",
-        "rate_limit": 2.0
+        "rate_limit": 2.0,
+        "use_scihub": True  # 使用 Sci-Hub 兜底策略
     }
 
     downloader = RobustUnifiedPDFDownloader(config)
@@ -203,7 +206,8 @@ def example_batch_download_with_progress():
 
     config = {
         "pdf_download_dir": "example_batch_downloads",
-        "rate_limit": 2.0
+        "rate_limit": 2.0,
+        "use_scihub": True  # 使用 Sci-Hub 兜底策略
     }
 
     downloader = RobustUnifiedPDFDownloader(config)
@@ -244,7 +248,8 @@ def example_save_enhanced_results():
 
     config = {
         "pdf_download_dir": "example_enhanced_results",
-        "rate_limit": 2.0
+        "rate_limit": 2.0,
+        "use_scihub": True  # 使用 Sci-Hub 兜底策略
     }
 
     downloader = RobustUnifiedPDFDownloader(config)

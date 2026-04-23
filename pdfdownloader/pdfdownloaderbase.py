@@ -809,8 +809,14 @@ class SemanticScholarSearcher(BaseLiteratureSearcher):
             publication_date = raw_data.get("publicationDate", "")
             journal = raw_data.get("venue", "")
 
-            # 提取DOI
-            doi = raw_data.get("doi", "")
+            # 提取DOI（优先从 externalIds.DOI 读取，兼容顶层 doi 字段）
+            external_ids = raw_data.get("externalIds") or {}
+            doi = (
+                external_ids.get("DOI")
+                or external_ids.get("doi")
+                or raw_data.get("doi")
+                or ""
+            )
 
             # 提取Semantic Scholar ID
             ss_id = raw_data.get("paperId", "")

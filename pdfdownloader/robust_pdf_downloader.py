@@ -23,6 +23,14 @@ import importlib.util
 import threading
 from collections import deque
 from urllib.parse import urlparse
+import random
+from bs4 import BeautifulSoup
+
+SCIHUB_DOMAINS = [
+    "https://sci-hub.se",
+    "https://sci-hub.st",
+    "https://sci-hub.ren"
+]
 
 # 配置日志
 logging.basicConfig(
@@ -959,6 +967,152 @@ class RobustUnifiedPDFDownloader:
             logging.error(f"通过DOI检索文献失败: {e}")
             return None
 
+    def get_scihub_pdf(self, doi: str) -> Optional[str]:
+        """
+        从 Sci-Hub 解析非OA文献的直接 PDF 链接。
+
+        Args:
+            doi: 文献 DOI
+
+        Returns:
+            PDF 直接下载链接，若所有域名均失败则返回 None
+        """
+        if not doi:
+            return None
+
+        domains = SCIHUB_DOMAINS[:]
+        random.shuffle(domains)
+
+        for domain in domains:
+            try:
+                page_url = f"{domain}/{doi}"
+                logging.info(f"尝试 Sci-Hub 域名: {page_url}")
+                self._rate_limit_wait()
+
+                resp = self.session.get(
+                    page_url,
+                    timeout=20,
+                    allow_redirects=True,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+                )
+
+                if resp.status_code != 200:
+                    logging.debug(f"Sci-Hub {domain} 返回 {resp.status_code}，跳过")
+                    continue
+
+                soup = BeautifulSoup(resp.text, "html.parser")
+
+                # 方式1: <embed id="pdf" src="...">
+                embed = soup.find("embed", {"id": "pdf"})
+                if embed and embed.get("src"):
+                    pdf_url = embed["src"]
+                    if not pdf_url.startswith("http"):
+                        pdf_url = "https:" + pdf_url
+                    logging.info(f"Sci-Hub embed 解析成功: {pdf_url}")
+                    return pdf_url
+
+                # 方式2: <iframe> 内嵌 PDF 查看器
+                iframe = soup.find("iframe")
+                if iframe and iframe.get("src"):
+                    src = iframe["src"]
+                    # 过滤非 PDF 的 iframe（如 captcha）
+                    if any(kw in src for kw in [".pdf", "download", "sci-hub"]):
+                        pdf_url = src if src.startswith("http") else "https:" + src
+                        logging.info(f"Sci-Hub iframe 解析成功: {pdf_url}")
+                        return pdf_url
+
+                # 方式3: 下载按钮 onclick="location.href='...'"
+                for button in soup.find_all("button", {"onclick": True}):
+                    onclick = button["onclick"]
+                    parts = re.findall(r"location\.href\s*=\s*['\"]([^'\"]+)['\"]", onclick)
+                    if parts:
+                        pdf_url = parts[0]
+                        if not pdf_url.startswith("http"):
+                            pdf_url = "https:" + pdf_url
+                        logging.info(f"Sci-Hub button 解析成功: {pdf_url}")
+                        return pdf_url
+
+                # 方式4: <a> 标签中的 PDF 链接
+                for a in soup.find_all("a", href=True):
+                    href = a["href"]
+                    if href.endswith(".pdf") or "/pdf/" in href:
+                        pdf_url = href if href.startswith("http") else f"{domain}{href}"
+                        logging.info(f"Sci-Hub anchor 解析成功: {pdf_url}")
+                        return pdf_url
+
+                # 方式5: 从页面内 JS / meta 提取 PDF URL
+                for script in soup.find_all("script"):
+                    text = script.string or ""
+                    matches = re.findall(r'["\']([^"\']*\.pdf[^"\']*)["\']', text)
+                    for m in matches:
+                        if m.startswith("//") or m.startswith("http") or m.startswith("/"):
+                            pdf_url = m if m.startswith("http") else "https:" + m
+                            logging.info(f"Sci-Hub script 解析成功: {pdf_url}")
+                            return pdf_url
+
+                logging.debug(f"Sci-Hub {domain} 页面中未找到 PDF 链接")
+
+            except requests.exceptions.ConnectionError:
+                logging.warning(f"Sci-Hub 域名 {domain} 无法连接，跳过")
+                continue
+            except requests.exceptions.Timeout:
+                logging.warning(f"Sci-Hub 域名 {domain} 请求超时，跳过")
+                continue
+            except Exception as e:
+                logging.warning(f"Sci-Hub 域名 {domain} 请求失败: {e}")
+                continue
+
+        logging.warning(f"所有 Sci-Hub 域名均未能获取 PDF 链接，DOI: {doi}")
+        return None
+
+    def download_from_scihub(self, literature: Literature) -> bool:
+        """
+        通过 Sci-Hub 下载文献 PDF（OA 与非OA 均适用）。
+
+        Args:
+            literature: 文献对象（需包含 doi 字段）
+
+        Returns:
+            是否下载成功
+        """
+        if not literature.doi:
+            logging.debug("文献无 DOI，跳过 Sci-Hub 下载")
+            return False
+
+        logging.info(f"尝试通过 Sci-Hub 下载: {literature.title[:50]}...")
+        start_time = time.time()
+
+        pdf_url = self.get_scihub_pdf(literature.doi)
+        if not pdf_url:
+            logging.warning(f"Sci-Hub 未找到 PDF 链接: {literature.doi}")
+            if self.success_tracker:
+                self.success_tracker.record_attempt(
+                    strategy="scihub",
+                    success=False,
+                    response_time=time.time() - start_time,
+                    journal=literature.journal
+                )
+            return False
+
+        success = self._download_direct_pdf(pdf_url, literature)
+        response_time = time.time() - start_time
+
+        if self.success_tracker:
+            self.success_tracker.record_attempt(
+                strategy="scihub",
+                success=success,
+                response_time=response_time,
+                journal=literature.journal
+            )
+
+        if success:
+            logging.info(f"Sci-Hub 下载成功: {literature.title[:50]}...")
+            self.update_download_stat('successful_downloads')
+        else:
+            logging.warning(f"Sci-Hub 下载失败: {literature.title[:50]}...")
+
+        return success
+
     def download_pdf(self, literature: Literature, force: bool = False) -> bool:
         """
         下载文献PDF
@@ -1012,16 +1166,20 @@ class RobustUnifiedPDFDownloader:
         """带重试的PDF下载方法"""
         for attempt in range(max_retries):
             try:
-                # 进行OA分类
-                self.classify_oa_status(literature)
+                # 策略1：优先通过 Sci-Hub 下载（有 DOI 即尝试，无需 OA 判断）
+                if literature.doi:
+                    logging.info(f"策略1: Sci-Hub 优先下载: {literature.title[:50]}...")
+                    scihub_success = self.download_from_scihub(literature)
+                    if scihub_success:
+                        return True
 
-                # 策略1：使用现有OA链接
+                # 策略2：使用 OA 直接链接
+                self.classify_oa_status(literature)
                 if literature.is_open_access and literature.open_access_pdf_url:
                     start_time = time.time()
                     success = self._download_direct_pdf(literature.open_access_pdf_url, literature)
                     response_time = time.time() - start_time
 
-                    # 记录成功率统计
                     if self.success_tracker:
                         strategy_name = "semantic_scholar_oa"
                         if literature.source == "PubMed":
@@ -1037,16 +1195,15 @@ class RobustUnifiedPDFDownloader:
                         )
 
                     if success:
-                        # 更新下载统计
                         self.update_download_stat('successful_downloads')
                         return True
 
-                # 策略2：尝试替代PDF源
+                # 策略3：尝试其他替代PDF源
                 alt_success = self._try_alternative_sources(literature)
                 if alt_success:
                     return True
 
-                # 策略3：非OA文献或所有策略都失败
+                # 所有策略均失败
                 logging.warning(f"所有下载策略失败: {literature.title[:50]}...")
                 if self.success_tracker:
                     self.success_tracker.record_attempt(
@@ -1094,10 +1251,15 @@ class RobustUnifiedPDFDownloader:
         max_retries = 3
         for attempt in range(max_retries):
             try:
-                # 进行OA分类
-                self.classify_oa_status(literature)
+                # 策略1：优先通过 Sci-Hub 下载（有 DOI 即尝试，无需 OA 判断）
+                if literature.doi:
+                    logging.info(f"策略1: Sci-Hub 优先下载: {literature.title[:50]}...")
+                    scihub_success = self.download_from_scihub(literature)
+                    if scihub_success:
+                        return True
 
-                # 策略1：使用现有OA链接
+                # 策略2：使用 OA 直接链接
+                self.classify_oa_status(literature)
                 if literature.is_open_access and literature.open_access_pdf_url:
                     start_time = time.time()
                     success = self._download_direct_pdf(literature.open_access_pdf_url, literature)
@@ -1123,12 +1285,12 @@ class RobustUnifiedPDFDownloader:
                         self.update_download_stat('successful_downloads')
                         return True
 
-                # 策略2：尝试替代PDF源
+                # 策略3：尝试其他替代PDF源
                 alt_success = self._try_alternative_sources(literature)
                 if alt_success:
                     return True
 
-                # 策略3：非OA文献或所有策略都失败
+                # 所有策略均失败
                 logging.warning(f"所有下载策略失败: {literature.title[:50]}...")
                 if self.success_tracker:
                     self.success_tracker.record_attempt(
