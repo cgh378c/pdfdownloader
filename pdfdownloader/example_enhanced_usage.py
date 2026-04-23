@@ -89,7 +89,7 @@ def example_basic_search_with_stats():
         logging.info("开始搜索: pancreatic tumor")
         result = downloader.search_and_download(
             query="pancreatic tumor",
-            max_results=100,
+            max_results=50,
             download_pdfs=True,
             classify_oa=True
         )

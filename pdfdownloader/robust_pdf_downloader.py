@@ -474,6 +474,7 @@ class RobustUnifiedPDFDownloader:
         self.cache_file = os.path.join(self.download_dir, "pdf_url_cache.json")
         self._url_cache = {}
         self._load_cache()
+        self._pmcid_cache = {}
 
         # 跟踪失败的网站的集合（修复：在此处初始化）
         self._failed_sites = set()
@@ -566,6 +567,62 @@ class RobustUnifiedPDFDownloader:
         if wait_time > 0.1:  # 只记录有实际等待的情况
             logging.debug(f"速率限制等待: {wait_time:.3f} 秒")
 
+    def _resolve_pmcid(self, pmid: str) -> Optional[str]:
+        """通过 PMID 解析对应的 PMCID。"""
+        if not pmid:
+            return None
+
+        pmid = str(pmid).strip()
+        if not pmid:
+            return None
+
+        if pmid in self._pmcid_cache:
+            return self._pmcid_cache[pmid]
+
+        try:
+            self._rate_limit_wait()
+            contact_email = (
+                self.config.get("contact_email")
+                or self.config.get("email")
+                or os.environ.get("PMC_IDCONV_EMAIL")
+                or os.environ.get("UNPAYWALL_EMAIL")
+                or "zhangqi01@dp.tech"
+            )
+            tool_name = self.config.get("pmc_tool_name") or "pdfdownloader"
+            response = self.session.get(
+                "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
+                params={
+                    "ids": pmid,
+                    "idtype": "pmid",
+                    "format": "json",
+                    "tool": tool_name,
+                    "email": contact_email,
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            for record in data.get("records", []):
+                pmcid = (record.get("pmcid") or "").strip()
+                if pmcid:
+                    if pmcid.upper().startswith("PMC"):
+                        pmcid = pmcid[3:]
+                    self._pmcid_cache[pmid] = pmcid
+                    return pmcid
+        except Exception as e:
+            logging.debug(f"PMCID解析失败 - PMID: {pmid}, 错误: {e}")
+
+        self._pmcid_cache[pmid] = None
+        return None
+
+    def _get_pmc_article_url(self, literature: Literature) -> Optional[str]:
+        """为文献生成可访问的 PMC 文章页 URL。"""
+        pmcid = self._resolve_pmcid(literature.pmid)
+        if not pmcid:
+            return None
+        return f"https://pmc.ncbi.nlm.nih.gov/articles/PMC{pmcid}/"
+
     def _classify_oa_with_timeout(self, literature: Literature, check_unpaywall: bool,
                                    timeout_per_paper: int = 30, max_retries: int = 2) -> str:
         """
@@ -638,15 +695,16 @@ class RobustUnifiedPDFDownloader:
         # 方法2：检查PubMed Central免费全文
         if literature.pmid and literature.source == "PubMed":
             try:
-                self._rate_limit_wait()
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    literature.is_open_access = True
-                    literature.oa_status = "open_access"
-                    oa_sources.append("pubmed_central")
-                    literature.oa_sources = oa_sources
-                    return "open_access"
+                pmc_url = self._get_pmc_article_url(literature)
+                if pmc_url:
+                    self._rate_limit_wait()
+                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
+                    if response.status_code == 200:
+                        literature.is_open_access = True
+                        literature.oa_status = "open_access"
+                        oa_sources.append("pubmed_central")
+                        literature.oa_sources = oa_sources
+                        return "open_access"
             except:
                 pass
 
@@ -654,7 +712,7 @@ class RobustUnifiedPDFDownloader:
         if check_unpaywall and literature.doi:
             try:
                 self._rate_limit_wait()
-                unpaywall_url = f"https://api.unpaywall.org/v2/{literature.doi}"
+                unpaywall_url = f"https://api.unpaywall.org/v2/{literature.doi}?email=zhangqi01@dp.tech"
                 headers = {
                     "User-Agent": "Academic-Paper-Downloader/1.0 (mailto:your@email.com)"
                 }
@@ -731,15 +789,16 @@ class RobustUnifiedPDFDownloader:
         # 方法2：检查PubMed Central免费全文
         if literature.pmid and literature.source == "PubMed":
             try:
-                self._rate_limit_wait()
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    literature.is_open_access = True
-                    literature.oa_status = "open_access"
-                    oa_sources.append("pubmed_central")
-                    literature.oa_sources = oa_sources
-                    return "open_access"
+                pmc_url = self._get_pmc_article_url(literature)
+                if pmc_url:
+                    self._rate_limit_wait()
+                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
+                    if response.status_code == 200:
+                        literature.is_open_access = True
+                        literature.oa_status = "open_access"
+                        oa_sources.append("pubmed_central")
+                        literature.oa_sources = oa_sources
+                        return "open_access"
             except:
                 pass
 
@@ -1174,6 +1233,56 @@ class RobustUnifiedPDFDownloader:
         self._url_validation_cache[url] = False
         return False
 
+    def _is_valid_downloaded_pdf(self, pdf_path: str) -> bool:
+        """校验已下载文件是否为可打开的PDF。"""
+        try:
+            if not os.path.exists(pdf_path):
+                return False
+
+            file_size = os.path.getsize(pdf_path)
+            if file_size <= 0:
+                return False
+
+            with open(pdf_path, 'rb') as f:
+                header = f.read(5)
+                if header != b'%PDF-':
+                    return False
+
+                tail_size = min(file_size, 2048)
+                if file_size > tail_size:
+                    f.seek(-tail_size, os.SEEK_END)
+                else:
+                    f.seek(0)
+                tail = f.read()
+
+            return b'%%EOF' in tail
+        except Exception as e:
+            logging.debug(f"PDF文件校验失败 {pdf_path}: {e}")
+            return False
+
+    def _finalize_downloaded_pdf(self, pdf_path: str, literature: Literature, pdf_url: str,
+                                 success_message: str) -> bool:
+        """统一校验并登记下载成功，避免把HTML或残缺文件误记为PDF。"""
+        if not self._is_valid_downloaded_pdf(pdf_path):
+            file_size = os.path.getsize(pdf_path) if os.path.exists(pdf_path) else 0
+            logging.warning(f"下载文件校验失败，疑似非PDF或残缺文件: {pdf_path} ({file_size} bytes)")
+            if os.path.exists(pdf_path):
+                try:
+                    os.remove(pdf_path)
+                except Exception as e:
+                    logging.debug(f"删除无效PDF失败 {pdf_path}: {e}")
+
+            literature.pdf_downloaded = False
+            literature.pdf_path = None
+            literature.pdf_url = None
+            return False
+
+        literature.pdf_downloaded = True
+        literature.pdf_path = pdf_path
+        literature.pdf_url = pdf_url
+        logging.info(success_message)
+        return True
+
     def _enhanced_alternative_search(self, literature: Literature):
         """增强的替代PDF源搜索，带优先级排序和URL验证"""
         alt_sources = []
@@ -1200,8 +1309,8 @@ class RobustUnifiedPDFDownloader:
 
         # 3. PubMed Central - 直接检查
         if literature.pmid:
-            pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-            if self._is_valid_pdf_url(pmc_url):
+            pmc_url = self._get_pmc_article_url(literature)
+            if pmc_url and self._is_valid_pdf_url(pmc_url):
                 alt_sources.append(("pubmed_central", pmc_url, 0.9))
 
         # 4. Semantic Scholar OA URL
@@ -1353,11 +1462,12 @@ class RobustUnifiedPDFDownloader:
                                 if chunk:
                                     f.write(chunk)
 
-                        literature.pdf_downloaded = True
-                        literature.pdf_path = pdf_path
-                        literature.pdf_url = pdf_url
-                        logging.info(f"PDF大文件直接下载成功: {pdf_path}")
-                        return True
+                        return self._finalize_downloaded_pdf(
+                            pdf_path,
+                            literature,
+                            pdf_url,
+                            f"PDF大文件直接下载成功: {pdf_path}"
+                        )
 
             except Exception as e:
                 # GET请求失败，记录网络质量并继续尝试分块下载
@@ -1563,11 +1673,12 @@ class RobustUnifiedPDFDownloader:
                         pass
                 try:
                     os.rename(temp_path, pdf_path)
-                    literature.pdf_downloaded = True
-                    literature.pdf_path = pdf_path
-                    literature.pdf_url = pdf_url
-                    logging.info(f"PDF下载成功: {pdf_path}")
-                    return True
+                    return self._finalize_downloaded_pdf(
+                        pdf_path,
+                        literature,
+                        pdf_url,
+                        f"PDF下载成功: {pdf_path}"
+                    )
                 except Exception as e:
                     logging.error(f"重命名临时文件失败: {e}")
                     return False
@@ -1617,11 +1728,12 @@ class RobustUnifiedPDFDownloader:
                         if chunk:
                             f.write(chunk)
 
-                literature.pdf_downloaded = True
-                literature.pdf_path = pdf_path
-                literature.pdf_url = pdf_url
-                logging.info(f"PDF简单下载成功: {pdf_path}")
-                return True
+                return self._finalize_downloaded_pdf(
+                    pdf_path,
+                    literature,
+                    pdf_url,
+                    f"PDF简单下载成功: {pdf_path}"
+                )
             else:
                 logging.warning(f"简单下载失败，状态码: {response.status_code}")
                 return False
@@ -1752,12 +1864,12 @@ class RobustUnifiedPDFDownloader:
                             if chunk:
                                 f.write(chunk)
 
-                    literature.pdf_downloaded = True
-                    literature.pdf_path = pdf_path
-                    literature.pdf_url = pdf_url
-
-                    logging.info(f"PDF备用方案下载成功(User-Agent轮换): {pdf_path}")
-                    return True
+                    return self._finalize_downloaded_pdf(
+                        pdf_path,
+                        literature,
+                        pdf_url,
+                        f"PDF备用方案下载成功(User-Agent轮换): {pdf_path}"
+                    )
             except Exception as e:
                 logging.debug(f"User-Agent轮换失败: {e}")
                 continue
@@ -1779,12 +1891,12 @@ class RobustUnifiedPDFDownloader:
                             if chunk:
                                 f.write(chunk)
 
-                    literature.pdf_downloaded = True
-                    literature.pdf_path = pdf_path
-                    literature.pdf_url = textise_url
-
-                    logging.info(f"PDF备用方案下载成功(文本化服务): {pdf_path}")
-                    return True
+                    return self._finalize_downloaded_pdf(
+                        pdf_path,
+                        literature,
+                        textise_url,
+                        f"PDF备用方案下载成功(文本化服务): {pdf_path}"
+                    )
             except Exception as e:
                 logging.debug(f"文本化服务失败: {e}")
 
@@ -1824,8 +1936,8 @@ class RobustUnifiedPDFDownloader:
 
         # 2. PubMed Central
         if literature.pmid:
-            pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-            if self._is_valid_pdf_url(pmc_url):
+            pmc_url = self._get_pmc_article_url(literature)
+            if pmc_url and self._is_valid_pdf_url(pmc_url):
                 sources.append(("pubmed_central", pmc_url, 0.9))
 
         # 3. DOAJ
@@ -1877,10 +1989,12 @@ class RobustUnifiedPDFDownloader:
                         if chunk:
                             f.write(chunk)
 
-                literature.pdf_downloaded = True
-                literature.pdf_path = pdf_path
-                literature.pdf_url = url
-                return True
+                return self._finalize_downloaded_pdf(
+                    pdf_path,
+                    literature,
+                    url,
+                    f"PDF配置下载成功: {pdf_path}"
+                )
         except Exception as e:
             logging.warning(f"配置下载失败: {e}")
 
@@ -1914,10 +2028,11 @@ class RobustUnifiedPDFDownloader:
         try:
             # 方案1：尝试通过PubMed Central获取
             if literature.pmid:
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    return self._download_direct_pdf(pmc_url, literature)
+                pmc_url = self._get_pmc_article_url(literature)
+                if pmc_url:
+                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
+                    if response.status_code == 200:
+                        return self._download_direct_pdf(pmc_url, literature)
 
             # 方案2：尝试通过Europe PMC获取
             if self.europe_pmc_api:
@@ -1979,12 +2094,12 @@ class RobustUnifiedPDFDownloader:
                             for chunk in response.iter_content(chunk_size=8192):
                                 f.write(chunk)
 
-                        literature.pdf_downloaded = True
-                        literature.pdf_path = alt_path
-                        literature.pdf_url = attempt_url
-
-                        logging.info(f"PDF备用方案下载成功({source_name}): {alt_path}")
-                        return True
+                        return self._finalize_downloaded_pdf(
+                            alt_path,
+                            literature,
+                            attempt_url,
+                            f"PDF备用方案下载成功({source_name}): {alt_path}"
+                        )
                 except Exception as e:
                     logging.warning(f"备用方案{source_name}失败: {e}")
                     continue

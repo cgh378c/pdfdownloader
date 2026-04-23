@@ -704,7 +704,7 @@ class SemanticScholarSearcher(BaseLiteratureSearcher):
         params = {
             "query": clean_query,
             "limit": min(max_results, 100),  # Semantic Scholar单次最大返回100
-            "fields": "title,authors,year,venue,abstract,url,externalIds,publicationDate",
+            "fields": "title,authors,year,venue,abstract,url,externalIds,publicationDate,isOpenAccess,openAccessPdf",
             "offset": 0  # 从第0条开始，避免跳过相关结果
         }
 
