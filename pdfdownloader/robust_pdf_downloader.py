@@ -27,9 +27,9 @@ import random
 from bs4 import BeautifulSoup
 
 SCIHUB_DOMAINS = [
-    "https://sci-hub.se",
+    "https://sci-hub.box",
     "https://sci-hub.st",
-    "https://sci-hub.ren"
+    "https://sci-hub.red"
 ]
 
 # 配置日志
@@ -498,6 +498,38 @@ class RobustUnifiedPDFDownloader:
         # 初始化PDF URL验证缓存
         self._url_validation_cache = {}
         self._max_validation_cache_size = 1000
+        self._browser_fallback_semaphore = threading.Semaphore(1)
+        self._browser_fallback_lock = threading.Lock()
+        self._last_browser_fallback_time = 0.0
+
+    @staticmethod
+    def _normalize_pmcid(pmcid: Optional[str]) -> Optional[str]:
+        """规范化 PMCID，统一返回 `PMC1234567` 形式。"""
+        if not pmcid:
+            return None
+
+        value = str(pmcid).strip().upper()
+        if not value:
+            return None
+
+        if value.startswith("PMC"):
+            value = value[3:]
+
+        if not value.isdigit():
+            return None
+
+        return f"PMC{value}"
+
+    @staticmethod
+    def _build_europepmc_article_url(pmcid: Optional[str]) -> Optional[str]:
+        """根据 PMCID 构造 Europe PMC 文章页 URL。"""
+        normalized = str(pmcid).strip().upper() if pmcid else ""
+        if normalized.startswith("PMC"):
+            normalized = normalized[3:]
+        if not normalized or not normalized.isdigit():
+            return None
+        normalized = f"PMC{normalized}"
+        return f"https://europepmc.org/articles/{normalized}"
 
     def _cleanup_temp_files(self):
         """清理临时文件和恢复可能的中断下载"""
@@ -625,11 +657,44 @@ class RobustUnifiedPDFDownloader:
         return None
 
     def _get_pmc_article_url(self, literature: Literature) -> Optional[str]:
-        """为文献生成可访问的 PMC 文章页 URL。"""
+        """为文献生成可访问的 PMC 文章页 URL（HTML）。"""
         pmcid = self._resolve_pmcid(literature.pmid)
         if not pmcid:
             return None
         return f"https://pmc.ncbi.nlm.nih.gov/articles/PMC{pmcid}/"
+
+    def _get_pmc_pdf_url(self, literature: Literature) -> Optional[str]:
+        """
+        为文献获取可直接下载的 PMC PDF URL。
+
+        优先通过 Europe PMC 正式 REST API（www.ebi.ac.uk）查询 fullTextUrlList，
+        取可靠的 PDF 条目，这是最可靠的方式。
+
+        注意：
+          - pmc.ncbi.nlm.nih.gov /pdf/ 路径需要浏览器执行 JS PoW 挑战，requests 无法通过
+          - europepmc.org/backend/ptpmcrender.fcgi 为旧后端接口，存在连接不稳定问题
+          - 如果 Europe PMC 只返回 HTML 页面而不返回可靠 PDF 链接，则返回 None，
+            让调用方回退到其他来源
+        """
+        if not literature.pmid:
+            return None
+
+        pmcid = self._resolve_pmcid(literature.pmid)
+        if not pmcid:
+            return None
+
+        # 优先：通过 EuropePMC API 的 search_by_pmid 获取 fullTextUrl
+        if self.europe_pmc_api:
+            try:
+                result = self.europe_pmc_api.search_by_pmid(literature.pmid)
+                if result and hasattr(result, 'url') and result.url:
+                    logging.debug(f"Europe PMC API 返回 PDF URL: {result.url}")
+                    return result.url
+            except Exception as e:
+                logging.debug(f"Europe PMC API 查询失败: {e}")
+
+        logging.debug(f"Europe PMC 未返回可靠 PDF 链接，PMCID: PMC{pmcid}")
+        return None
 
     def _classify_oa_with_timeout(self, literature: Literature, check_unpaywall: bool,
                                    timeout_per_paper: int = 30, max_retries: int = 2) -> str:
@@ -703,15 +768,18 @@ class RobustUnifiedPDFDownloader:
         # 方法2：检查PubMed Central免费全文
         if literature.pmid and literature.source == "PubMed":
             try:
-                pmc_url = self._get_pmc_article_url(literature)
-                if pmc_url:
+                pmc_article_url = self._get_pmc_article_url(literature)
+                if pmc_article_url:
                     self._rate_limit_wait()
-                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
+                    response = self.session.get(pmc_article_url, timeout=15, allow_redirects=True)
                     if response.status_code == 200:
                         literature.is_open_access = True
                         literature.oa_status = "open_access"
                         oa_sources.append("pubmed_central")
                         literature.oa_sources = oa_sources
+                        # 写入真实 PDF 地址，供后续下载策略使用
+                        if not literature.open_access_pdf_url:
+                            literature.open_access_pdf_url = self._get_pmc_pdf_url(literature)
                         return "open_access"
             except:
                 pass
@@ -797,15 +865,18 @@ class RobustUnifiedPDFDownloader:
         # 方法2：检查PubMed Central免费全文
         if literature.pmid and literature.source == "PubMed":
             try:
-                pmc_url = self._get_pmc_article_url(literature)
-                if pmc_url:
+                pmc_article_url = self._get_pmc_article_url(literature)
+                if pmc_article_url:
                     self._rate_limit_wait()
-                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
+                    response = self.session.get(pmc_article_url, timeout=15, allow_redirects=True)
                     if response.status_code == 200:
                         literature.is_open_access = True
                         literature.oa_status = "open_access"
                         oa_sources.append("pubmed_central")
                         literature.oa_sources = oa_sources
+                        # 写入真实 PDF 地址，供后续下载策略使用
+                        if not literature.open_access_pdf_url:
+                            literature.open_access_pdf_url = self._get_pmc_pdf_url(literature)
                         return "open_access"
             except:
                 pass
@@ -1173,7 +1244,12 @@ class RobustUnifiedPDFDownloader:
                     if scihub_success:
                         return True
 
-                # 策略2：使用 OA 直接链接
+                # 策略2：Europe PMC 浏览器保底（放在 Sci-Hub 之后、OA 之前）
+                browser_fallback_success = self._download_europepmc_browser_fallback(literature)
+                if browser_fallback_success:
+                    return True
+
+                # 策略3：使用 OA 直接链接
                 self.classify_oa_status(literature)
                 if literature.is_open_access and literature.open_access_pdf_url:
                     start_time = time.time()
@@ -1198,7 +1274,7 @@ class RobustUnifiedPDFDownloader:
                         self.update_download_stat('successful_downloads')
                         return True
 
-                # 策略3：尝试其他替代PDF源
+                # 策略4：尝试其他替代PDF源
                 alt_success = self._try_alternative_sources(literature)
                 if alt_success:
                     return True
@@ -1258,7 +1334,12 @@ class RobustUnifiedPDFDownloader:
                     if scihub_success:
                         return True
 
-                # 策略2：使用 OA 直接链接
+                # 策略2：Europe PMC 浏览器保底（放在 Sci-Hub 之后、OA 之前）
+                browser_fallback_success = self._download_europepmc_browser_fallback(literature)
+                if browser_fallback_success:
+                    return True
+
+                # 策略3：使用 OA 直接链接
                 self.classify_oa_status(literature)
                 if literature.is_open_access and literature.open_access_pdf_url:
                     start_time = time.time()
@@ -1285,7 +1366,7 @@ class RobustUnifiedPDFDownloader:
                         self.update_download_stat('successful_downloads')
                         return True
 
-                # 策略3：尝试其他替代PDF源
+                # 策略4：尝试其他替代PDF源
                 alt_success = self._try_alternative_sources(literature)
                 if alt_success:
                     return True
@@ -1464,16 +1545,18 @@ class RobustUnifiedPDFDownloader:
             try:
                 self._rate_limit_wait()
                 pmc_result = self.europe_pmc_api.search_article(literature.doi or literature.title)
-                if pmc_result and self._is_valid_pdf_url(pmc_result):
-                    alt_sources.append(("europmc", pmc_result, 0.8))
+                # search_article 返回 PDFSourceResult 对象，需取 .url 属性
+                pmc_url = pmc_result.url if hasattr(pmc_result, 'url') else pmc_result
+                if pmc_url and self._is_valid_pdf_url(pmc_url):
+                    alt_sources.append(("europmc", pmc_url, 0.8))
             except Exception as e:
                 logging.warning(f"Europe PMC搜索失败: {e}")
 
-        # 3. PubMed Central - 直接检查
+        # 3. PubMed Central - 使用 PDF 直链
         if literature.pmid:
-            pmc_url = self._get_pmc_article_url(literature)
-            if pmc_url and self._is_valid_pdf_url(pmc_url):
-                alt_sources.append(("pubmed_central", pmc_url, 0.9))
+            pmc_pdf_url = self._get_pmc_pdf_url(literature)
+            if pmc_pdf_url:
+                alt_sources.append(("pubmed_central", pmc_pdf_url, 0.9))
 
         # 4. Semantic Scholar OA URL
         if literature.open_access_pdf_url and self._is_valid_pdf_url(literature.open_access_pdf_url):
@@ -1532,6 +1615,28 @@ class RobustUnifiedPDFDownloader:
         }
 
         url_lower = url.lower()
+
+        # Europe PMC 后端直接下载 / 文章页：禁用 Range 分块，使用简单流式下载
+        # europepmc.org/articles/?pdf=render 是 HTML 播放器，会被 _pick_best_fulltext_url 过滤
+        # europepmc.org/articles/PMCxxxxxx 是文章 HTML 页，不支持 Range 请求
+        if 'europepmc.org' in url_lower:
+            return {
+                'strategy': 'simple_stream',   # 标记：用简单流式下载，不发 Range 头
+                'max_retries': 3,
+                'rate_limit': 2.0,
+                'timeout': 120,
+                'skip_download': False,
+            }
+
+        # pmc.ncbi.nlm.nih.gov 的 /pdf/ 路径需要 JS PoW 挑战，无法直接下载，跳过
+        if 'pmc.ncbi.nlm.nih.gov' in url_lower and '/pdf/' in url_lower:
+            logging.warning(f"pmc.ncbi.nlm.nih.gov /pdf/ 路径需要 JS PoW 验证，跳过: {url_lower}")
+            return {
+                'strategy': 'alternative_only',
+                'max_retries': 0,
+                'skip_download': True,
+                'reason': 'PMC /pdf/ 需要 JS PoW，请使用 Europe PMC 后端链接',
+            }
 
         # 检查严格限制网站
         for site in strict_alternative_only:
@@ -1903,6 +2008,314 @@ class RobustUnifiedPDFDownloader:
             logging.error(f"简单下载失败: {e}")
             return False
 
+    def _download_simple_stream(self, pdf_url: str, literature: Literature, timeout: int = 120) -> bool:
+        """
+        简单流式下载，不发送 Range 头。
+
+        适用于 europepmc.org 等会在收到 Range 请求时断开连接的站点。
+        下载完成后用 _finalize_downloaded_pdf 做 PDF 魔数校验。
+        """
+        safe_title = re.sub(r'[^\w\-_\. ]', '_', literature.title)[:50]
+        pdf_filename = f"{safe_title}_{literature.pmid or literature.doi or 'unknown'}.pdf"
+        pdf_path = os.path.join(self.download_dir, pdf_filename)
+
+        for attempt in range(3):
+            try:
+                self._rate_limit_wait()
+                logging.info(f"简单流式下载 (尝试 {attempt + 1}/3): {pdf_url}")
+
+                response = self.session.get(
+                    pdf_url,
+                    timeout=timeout,
+                    stream=True,
+                    allow_redirects=True,
+                )
+
+                if response.status_code != 200:
+                    logging.warning(f"下载失败，状态码: {response.status_code}")
+                    continue
+
+                content_type = response.headers.get('content-type', '').lower()
+                content_length = int(response.headers.get('content-length', 0))
+                logging.info(f"Content-Type: {content_type}, Content-Length: {content_length / 1024:.1f} KB")
+
+                # 内容过小或明显是 HTML，跳过
+                if content_length and content_length < 10 * 1024:
+                    logging.warning(f"响应内容过小 ({content_length} bytes)，疑似非 PDF，跳过")
+                    continue
+                if 'text/html' in content_type and content_length and content_length < 50 * 1024:
+                    logging.warning(f"响应为 HTML 页面，跳过")
+                    continue
+
+                os.makedirs(os.path.dirname(pdf_path) or '.', exist_ok=True)
+                if os.path.exists(pdf_path):
+                    try:
+                        os.remove(pdf_path)
+                    except Exception:
+                        pass
+
+                with open(pdf_path, 'wb') as f:
+                    for chunk in response.iter_content(chunk_size=65536):
+                        if chunk:
+                            f.write(chunk)
+
+                return self._finalize_downloaded_pdf(
+                    pdf_path, literature, pdf_url,
+                    f"简单流式下载成功: {pdf_path}"
+                )
+
+            except requests.exceptions.ConnectionError as e:
+                logging.warning(f"连接错误，尝试 {attempt + 1}/3: {e}")
+            except requests.exceptions.Timeout:
+                logging.warning(f"下载超时，尝试 {attempt + 1}/3")
+            except Exception as e:
+                logging.error(f"简单流式下载异常，尝试 {attempt + 1}/3: {e}")
+
+        logging.error(f"简单流式下载失败，已达最大重试次数: {pdf_url}")
+        return False
+
+    def _download_europepmc_browser_fallback(self, literature: Literature) -> bool:
+        """
+        Europe PMC 浏览器级保底下载。
+
+        设计原则：
+          - 只作为最后保底策略
+          - 单并发（Semaphore=1），避免多浏览器实例压垮系统
+          - 额外限频，避免对 Europe PMC 页面产生高频访问
+          - 按真实用户路径进入文章页，点击 “Open PDF” 触发浏览器下载
+        """
+        if not self.config.get("enable_browser_fallback", True):
+            return False
+
+        if not literature.pmid:
+            logging.debug("文献无 PMID，跳过 Europe PMC 浏览器保底")
+            return False
+
+        pmcid = self._normalize_pmcid(self._resolve_pmcid(literature.pmid))
+        if not pmcid:
+            logging.debug(f"无法解析 PMCID，跳过 Europe PMC 浏览器保底: PMID={literature.pmid}")
+            return False
+
+        article_url = self._build_europepmc_article_url(pmcid)
+        if not article_url:
+            return False
+
+        try:
+            from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+        except Exception as e:
+            logging.warning(f"Playwright 不可用，跳过 Europe PMC 浏览器保底: {e}")
+            return False
+
+        acquire_timeout = self.config.get("browser_fallback_acquire_timeout", 5)
+        if not self._browser_fallback_semaphore.acquire(timeout=acquire_timeout):
+            logging.warning("Europe PMC 浏览器保底并发槽位忙，跳过本次尝试")
+            return False
+
+        try:
+            min_interval = float(self.config.get("browser_fallback_min_interval", 5.0))
+            with self._browser_fallback_lock:
+                elapsed = time.time() - self._last_browser_fallback_time
+                wait_time = max(0.0, min_interval - elapsed)
+                if wait_time > 0:
+                    logging.info(f"Europe PMC 浏览器保底限频等待: {wait_time:.2f} 秒")
+                    sleep(wait_time)
+                self._last_browser_fallback_time = time.time()
+
+            safe_title = re.sub(r'[^\w\-_\. ]', '_', literature.title)[:50]
+            pdf_filename = f"{safe_title}_{literature.pmid or literature.doi or 'unknown'}_browser.pdf"
+            pdf_path = os.path.join(self.download_dir, pdf_filename)
+
+            timeout_ms = int(self.config.get("browser_fallback_timeout_ms", 60000))
+            headless = bool(self.config.get("browser_fallback_headless", True))
+            user_agent = self.config.get(
+                "browser_fallback_user_agent",
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            )
+
+            self._rate_limit_wait()
+            logging.info(f"Europe PMC 浏览器保底使用 PMCID: {pmcid}")
+            logging.info(f"尝试 Europe PMC 浏览器保底下载: {article_url}")
+
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=headless)
+                context = browser.new_context(
+                    user_agent=user_agent,
+                    accept_downloads=True,
+                )
+                page = context.new_page()
+
+                try:
+                    page.goto(article_url, timeout=timeout_ms)
+                    page.wait_for_load_state("networkidle", timeout=timeout_ms)
+
+                    pdf_link = page.get_by_role("link", name=re.compile("open pdf", re.I))
+                    if pdf_link.count() == 0:
+                        pdf_link = page.locator("text=/open pdf/i")
+
+                    if pdf_link.count() == 0:
+                        logging.warning(f"Europe PMC 页面未找到 Open PDF 按钮: {article_url}")
+                        return False
+
+                    with page.expect_download(timeout=timeout_ms) as download_info:
+                        pdf_link.first.click()
+
+                    download = download_info.value
+
+                    os.makedirs(os.path.dirname(pdf_path) or ".", exist_ok=True)
+                    if os.path.exists(pdf_path):
+                        try:
+                            os.remove(pdf_path)
+                        except Exception:
+                            pass
+
+                    download.save_as(pdf_path)
+                finally:
+                    try:
+                        context.close()
+                    finally:
+                        browser.close()
+
+            success = self._finalize_downloaded_pdf(
+                pdf_path,
+                literature,
+                article_url,
+                f"Europe PMC 浏览器保底下载成功: {pdf_path}",
+            )
+
+            if self.success_tracker:
+                self.success_tracker.record_attempt(
+                    strategy="europmc_browser",
+                    success=success,
+                    response_time=0.0,
+                    journal=literature.journal,
+                )
+
+            return success
+
+        except PlaywrightTimeoutError:
+            logging.warning(f"Europe PMC 浏览器保底超时: {article_url}")
+            return False
+        except Exception as e:
+            logging.warning(f"Europe PMC 浏览器保底失败: {e}")
+            return False
+        finally:
+            self._browser_fallback_semaphore.release()
+
+    def _download_pmc_pdf(self, pdf_url: str, literature: Literature) -> bool:
+        """
+        PMC 专用 PDF 下载方法。
+
+        PMC 的 /pdf/ 路径返回 1817 字节小页面的原因：
+          1. 未携带文章页访问时设置的 Session Cookie
+          2. 分块下载发送的 Range 头使服务器返回 206 + 同一个小响应
+        解决方法：
+          1. 先 GET 文章 HTML 页，让 PMC 设置 Session Cookie
+          2. 使用浏览器标准 Accept 头（不带 application/pdf）
+          3. 不发 Range 头，直接流式下载完整文件
+        """
+        safe_title = re.sub(r'[^\w\-_\. ]', '_', literature.title)
+        safe_title = safe_title[:50]
+        pdf_filename = f"{safe_title}_{literature.pmid or literature.doi or 'unknown'}.pdf"
+        pdf_path = os.path.join(self.download_dir, pdf_filename)
+
+        # 从 PDF URL 推断文章页 URL：
+        # https://pmc.ncbi.nlm.nih.gov/articles/PMC12345/pdf/ → /articles/PMC12345/
+        article_url = re.sub(r'/pdf/.*$', '/', pdf_url)
+
+        browser_headers = {
+            'User-Agent': (
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
+                'AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/124.0.0.0 Safari/537.36'
+            ),
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+        }
+
+        for attempt in range(3):
+            try:
+                self._rate_limit_wait()
+
+                # 步骤1：预热 Cookie（访问文章 HTML 页）
+                logging.info(f"PMC 预热 Cookie: {article_url}")
+                warm = self.session.get(
+                    article_url,
+                    headers=browser_headers,
+                    timeout=20,
+                    allow_redirects=True,
+                )
+                if warm.status_code not in (200, 301, 302):
+                    logging.warning(f"PMC 文章页访问失败 ({warm.status_code})，跳过 Cookie 预热")
+
+                self._rate_limit_wait()
+
+                # 步骤2：下载 PDF（携带 Referer + Cookie，不发 Range 头）
+                pdf_headers = {
+                    **browser_headers,
+                    'Accept': 'application/pdf,*/*;q=0.9',
+                    'Referer': article_url,
+                }
+                logging.info(f"PMC 流式下载 PDF: {pdf_url}")
+                response = self.session.get(
+                    pdf_url,
+                    headers=pdf_headers,
+                    timeout=120,
+                    stream=True,
+                    allow_redirects=True,
+                )
+
+                if response.status_code != 200:
+                    logging.warning(
+                        f"PMC PDF 下载失败，状态码: {response.status_code}，"
+                        f"尝试 {attempt + 1}/3"
+                    )
+                    continue
+
+                content_type = response.headers.get('content-type', '')
+                content_length = int(response.headers.get('content-length', 0))
+                logging.info(
+                    f"PMC 响应 Content-Type: {content_type}, "
+                    f"Content-Length: {content_length / 1024 / 1024:.2f} MB"
+                )
+
+                # 内容类型或大小异常时跳过（避免保存 HTML 页面）
+                if content_length and content_length < 10 * 1024:
+                    logging.warning(
+                        f"PMC 响应内容过小 ({content_length} bytes)，"
+                        f"疑似 HTML 页面而非 PDF，跳过"
+                    )
+                    continue
+
+                os.makedirs(os.path.dirname(pdf_path) or '.', exist_ok=True)
+                if os.path.exists(pdf_path):
+                    try:
+                        os.remove(pdf_path)
+                    except Exception:
+                        pass
+
+                with open(pdf_path, 'wb') as f:
+                    for chunk in response.iter_content(chunk_size=65536):
+                        if chunk:
+                            f.write(chunk)
+
+                return self._finalize_downloaded_pdf(
+                    pdf_path, literature, pdf_url,
+                    f"PMC PDF 下载成功: {pdf_path}"
+                )
+
+            except requests.exceptions.Timeout:
+                logging.warning(f"PMC 下载超时，尝试 {attempt + 1}/3")
+            except requests.exceptions.ConnectionError as e:
+                logging.warning(f"PMC 连接错误，尝试 {attempt + 1}/3: {e}")
+            except Exception as e:
+                logging.error(f"PMC 下载异常，尝试 {attempt + 1}/3: {e}")
+
+        logging.error(f"PMC PDF 下载失败，已达最大重试次数: {pdf_url}")
+        return False
+
     def _download_direct_pdf(self, pdf_url: str, literature: Literature) -> bool:
         """
         直接下载PDF文件（支持分块下载和动态超时）
@@ -1922,6 +2335,10 @@ class RobustUnifiedPDFDownloader:
             logging.warning(f"网站限制策略跳过直接下载: {pdf_url}")
             self.update_download_stat('skipped_downloads')
             return False
+
+        # Europe PMC 等不支持 Range 请求的站点，使用简单流式下载
+        if site_config.get('strategy') == 'simple_stream':
+            return self._download_simple_stream(pdf_url, literature, site_config['timeout'])
 
         max_retries = site_config['max_retries']
         retry_delay = self.config.get("retry_delay", 2)
@@ -2086,6 +2503,11 @@ class RobustUnifiedPDFDownloader:
             except Exception as e:
                 logging.warning(f"强制替代源下载失败 {source_name} {url}: {e}")
 
+        # 最后保底：使用真实浏览器点击 Europe PMC 页面中的 Open PDF
+        if self._download_europepmc_browser_fallback(literature):
+            logging.info(f"Europe PMC 浏览器保底下载成功: {literature.title[:50]}...")
+            return True
+
         return False
 
     def _get_priority_pdf_sources(self, literature: Literature):
@@ -2096,11 +2518,11 @@ class RobustUnifiedPDFDownloader:
         if literature.open_access_pdf_url and self._is_valid_pdf_url(literature.open_access_pdf_url):
             sources.append(("semantic_scholar", literature.open_access_pdf_url, 0.95))
 
-        # 2. PubMed Central
+        # 2. PubMed Central - 使用 PDF 直链
         if literature.pmid:
-            pmc_url = self._get_pmc_article_url(literature)
-            if pmc_url and self._is_valid_pdf_url(pmc_url):
-                sources.append(("pubmed_central", pmc_url, 0.9))
+            pmc_pdf_url = self._get_pmc_pdf_url(literature)
+            if pmc_pdf_url:
+                sources.append(("pubmed_central", pmc_pdf_url, 0.9))
 
         # 3. DOAJ
         if self.doaj_api and literature.doi:
@@ -2116,7 +2538,8 @@ class RobustUnifiedPDFDownloader:
         if self.europe_pmc_api:
             try:
                 self._rate_limit_wait()
-                pmc_url = self.europe_pmc_api.search_article(literature.doi or literature.title)
+                pmc_result = self.europe_pmc_api.search_article(literature.doi or literature.title)
+                pmc_url = pmc_result.url if hasattr(pmc_result, 'url') else pmc_result
                 if pmc_url and self._is_valid_pdf_url(pmc_url):
                     sources.append(("europmc", pmc_url, 0.7))
             except Exception as e:
@@ -2188,19 +2611,18 @@ class RobustUnifiedPDFDownloader:
     def _try_cell_com_fallback(self, pdf_url: str, literature: Literature) -> bool:
         """处理Cell.com的403错误"""
         try:
-            # 方案1：尝试通过PubMed Central获取
+            # 方案1：尝试通过PubMed Central PDF直链获取
             if literature.pmid:
-                pmc_url = self._get_pmc_article_url(literature)
-                if pmc_url:
-                    response = self.session.get(pmc_url, timeout=15, allow_redirects=True)
-                    if response.status_code == 200:
-                        return self._download_direct_pdf(pmc_url, literature)
+                pmc_pdf_url = self._get_pmc_pdf_url(literature)
+                if pmc_pdf_url:
+                    return self._download_direct_pdf(pmc_pdf_url, literature)
 
             # 方案2：尝试通过Europe PMC获取
             if self.europe_pmc_api:
                 pmc_result = self.europe_pmc_api.search_article(literature.doi or literature.title)
-                if pmc_result:
-                    return self._download_direct_pdf(pmc_result, literature)
+                pmc_url = pmc_result.url if hasattr(pmc_result, 'url') else pmc_result
+                if pmc_url:
+                    return self._download_direct_pdf(pmc_url, literature)
 
             # 方案3：记录失败，跳过这篇文献
             logging.warning(f"Cell.com文章无法下载，记录为失败: {literature.title[:50]}...")
@@ -2445,6 +2867,87 @@ class RobustUnifiedPDFDownloader:
         # Semantic Scholar ID（通常是字母数字组合，特定格式）
         return "semantic_scholar"
 
+    def export_literature_manifest(
+        self,
+        literature_list: List[Literature],
+        output_path: str = None,
+        query: str = "",
+    ) -> str:
+        """
+        将待下载文献列表以 JSON 格式写入 txt 文件，供下载前核查。
+
+        每条记录包含：
+            - title        : 文献标题
+            - doi          : DOI
+            - source       : 来源数据库（PubMed / Semantic Scholar）
+            - pdf_url      : 最优可用 PDF / 访问 URL
+            - open_access_pdf_url : OA 直链（若有）
+            - pmid         : PubMed ID（若有）
+            - is_open_access : 是否 OA
+            - journal      : 期刊名
+
+        Args:
+            literature_list : 待下载的 Literature 对象列表
+            output_path     : 输出文件路径；若为 None，自动生成到下载目录
+            query           : 检索意图（写入文件头，便于追溯）
+
+        Returns:
+            实际写入的文件路径
+        """
+        from datetime import datetime as _dt
+
+        if output_path is None:
+            ts = _dt.now().strftime("%Y%m%d_%H%M%S")
+            output_path = os.path.join(
+                self.download_dir, f"literature_manifest_{ts}.txt"
+            )
+
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+
+        def _best_url(lit: Literature) -> str:
+            """按优先级选取最佳 PDF / 访问链接。"""
+            if lit.doi:
+                return f"https://sci-hub.se/{lit.doi}"
+            if lit.open_access_pdf_url:
+                return lit.open_access_pdf_url
+            if lit.pdf_url:
+                return lit.pdf_url
+            if lit.doi:
+                return f"https://doi.org/{lit.doi}"
+            if lit.url:
+                return lit.url
+            if lit.pmid:
+                return f"https://pubmed.ncbi.nlm.nih.gov/{lit.pmid}/"
+            return ""
+
+        records = []
+        for lit in literature_list:
+            records.append({
+                "title": lit.title,
+                "doi": lit.doi or "",
+                "pmid": lit.pmid or "",
+                "source": lit.source or "",
+                "journal": lit.journal or "",
+                "is_open_access": lit.is_open_access,
+                "pdf_url": _best_url(lit),
+                "open_access_pdf_url": lit.open_access_pdf_url or "",
+            })
+
+        payload = {
+            "generated_at": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "query": query,
+            "total": len(records),
+            "has_doi": sum(1 for r in records if r["doi"]),
+            "has_oa_url": sum(1 for r in records if r["open_access_pdf_url"]),
+            "literature": records,
+        }
+
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+
+        logging.info(f"文献清单已写入: {output_path}  ({len(records)} 篇)")
+        return output_path
+
     def search_and_download(self, query: str, max_results: int = 10,
                            download_pdfs: bool = True, classify_oa: bool = True) -> Dict:
         """
@@ -2490,7 +2993,15 @@ class RobustUnifiedPDFDownloader:
                 downloadable_count = len([p for p in all_papers if p.is_open_access])
                 self.update_download_stat('downloadable_literature', downloadable_count)
 
-            # 步骤3：下载PDF
+            # 步骤3：下载前生成文献清单
+            if download_pdfs and all_papers:
+                manifest_path = self.export_literature_manifest(
+                    all_papers, query=query
+                )
+                result["manifest_path"] = manifest_path
+                logging.info(f"下载清单已生成: {manifest_path}")
+
+            # 步骤4：下载PDF
             if download_pdfs:
                 download_stats = {"success": 0, "failed": 0}
 

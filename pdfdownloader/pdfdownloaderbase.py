@@ -818,6 +818,14 @@ class SemanticScholarSearcher(BaseLiteratureSearcher):
                 or ""
             )
 
+            pmid = (
+                external_ids.get("PubMed")
+                or external_ids.get("pubmed")
+                or external_ids.get("PMID")
+                or external_ids.get("pmid")
+                or ""
+            )
+
             # 提取Semantic Scholar ID
             ss_id = raw_data.get("paperId", "")
 
@@ -838,6 +846,7 @@ class SemanticScholarSearcher(BaseLiteratureSearcher):
                 publication_date=publication_date,
                 journal=journal,
                 doi=doi if doi else None,
+                pmid=str(pmid).strip() if pmid else None,
                 semantic_scholar_id=ss_id if ss_id else None,
                 url=url if url else None,
                 open_access_pdf_url=open_access_pdf_url,

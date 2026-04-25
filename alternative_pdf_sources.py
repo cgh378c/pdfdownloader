@@ -290,6 +290,66 @@ class EuropePMCAPI:
         })
         return session
 
+    @staticmethod
+    def _pick_best_fulltext_url(article: dict) -> Optional[str]:
+        """
+        从 fullTextUrlList 中选出最佳可直接下载的 PDF URL。
+
+        Europe PMC API 返回的 fullTextUrl[].url 是完整 URL（不需要拼前缀）。
+
+        过滤规则：
+          - 跳过 `?pdf=render` — 这是 HTML 播放器页面，向其发送 Range 请求会触发
+            RemoteDisconnected，并非真实 PDF 二进制文件
+          - 跳过 availabilityCode != 'OA' 的条目（需订阅）
+        优先级：
+          真实 PDF 链接 > 其他明确标注为 PDF 的 OA 链接
+
+        注意：
+          - Europe PMC 的 HTML 文章页（如 `/articles/PMCxxxxxx`）不是 PDF 下载链接
+          - 当只有 HTML 页面而没有可靠 PDF 链接时，返回 None，让调用方回退到其他来源
+        """
+        entries = (
+            article.get('fullTextUrlList', {})
+                   .get('fullTextUrl', [])
+        )
+        if not entries:
+            return None
+
+        def is_usable(e: dict) -> bool:
+            url = e.get('url', '')
+            if not url:
+                return False
+            # 过滤 HTML 播放器：?pdf=render 不是真实 PDF
+            if '?pdf=render' in url:
+                return False
+            # 过滤需要订阅的条目
+            if e.get('availabilityCode') not in ('OA', 'F'):
+                return False
+            return True
+
+        usable = [e for e in entries if is_usable(e)]
+        if not usable:
+            return None
+
+        pdf_entries = [
+            e for e in usable
+            if e.get('documentStyle') == 'pdf' or e.get('url', '').lower().endswith('.pdf')
+        ]
+
+        for candidate_list in (pdf_entries,):
+            # Europe PMC 自身站点优先
+            for e in candidate_list:
+                url = e.get('url', '')
+                if url and 'europepmc.org' in url:
+                    return url
+            # 其次取列表第一条有效 URL
+            for e in candidate_list:
+                url = e.get('url', '')
+                if url:
+                    return url
+
+        return None
+
     def search_by_doi(self, doi: str) -> Optional[PDFSourceResult]:
         """Search Europe PMC by DOI"""
         if not doi:
@@ -317,13 +377,11 @@ class EuropePMCAPI:
 
             if result_list:
                 article = result_list[0]
-                # Check for open access
                 if article.get('isOpenAccess') == 'Y':
-                    pdf_url = article.get('fullTextUrlList', {}).get('fullTextUrl', [{}])[0].get('url')
-
-                    if pdf_url:
+                    best_url = self._pick_best_fulltext_url(article)
+                    if best_url:
                         return PDFSourceResult(
-                            url=f"https://europepmc.org/articles/{pdf_url}",
+                            url=best_url,
                             source='europmc',
                             repository='Europe PMC',
                             license=article.get('license'),
@@ -362,11 +420,10 @@ class EuropePMCAPI:
             if result_list:
                 article = result_list[0]
                 if article.get('isOpenAccess') == 'Y':
-                    pdf_url = article.get('fullTextUrlList', {}).get('fullTextUrl', [{}])[0].get('url')
-
-                    if pdf_url:
+                    best_url = self._pick_best_fulltext_url(article)
+                    if best_url:
                         return PDFSourceResult(
-                            url=f"https://europepmc.org/articles/{pdf_url}",
+                            url=best_url,
                             source='europmc',
                             repository='Europe PMC',
                             license=article.get('license'),

@@ -80,7 +80,11 @@ def example_basic_search_with_stats():
             "rate_limit": 2.0,  # 增加速率限制到2秒，减少403错误
             "max_retries": 5,  # 增加重试次数
             "timeout": 60,  # 增加超时时间
-            "use_scihub": True  # 使用 Sci-Hub 兜底策略
+            "use_scihub": True, # 使用 Sci-Hub 兜底策略
+            "enable_browser_fallback": True,
+            "browser_fallback_acquire_timeout": 5,
+            "browser_fallback_min_interval": 5.0,
+              # 使用 Europe PMC 浏览器保底策略
         }
 
         downloader = RobustUnifiedPDFDownloader(config)
@@ -140,7 +144,10 @@ def example_alternative_sources():
         config = {
             "pdf_download_dir": "example_alternative_downloads",
             "rate_limit": 3.0,  # 更严格的速率限制
-            "use_scihub": True  # 使用 Sci-Hub 兜底策略
+            "use_scihub": True, # 使用 Sci-Hub 兜底策略
+            "enable_browser_fallback": True,
+            "browser_fallback_acquire_timeout": 5,
+            "browser_fallback_min_interval": 5.0,
         }
 
         downloader = RobustUnifiedPDFDownloader(config)
@@ -177,7 +184,10 @@ def example_journal_specific_strategy():
     config = {
         "pdf_download_dir": "example_journal_downloads",
         "rate_limit": 2.0,
-        "use_scihub": True  # 使用 Sci-Hub 兜底策略
+        "use_scihub": True,
+        "enable_browser_fallback": True,
+        "browser_fallback_acquire_timeout": 5,
+        "browser_fallback_min_interval": 5.0,  # 使用 Sci-Hub 兜底策略
     }
 
     downloader = RobustUnifiedPDFDownloader(config)
@@ -306,13 +316,13 @@ def example_save_enhanced_results():
 def main():
     """主函数"""
     print("增强版PDF下载器示例")
-    print("功能: 成功率统计 + 替代PDF源 + 智能策略选择")
+    print("功能: 成功率统计 + 替代PDF源 + 智能策略选择 + Playwright 测试工具")
     print("="*60)
 
     # 确保下载目录存在
     for dir_name in ["example_enhanced_downloads", "example_alternative_downloads",
                      "example_journal_downloads", "example_batch_downloads",
-                     "example_enhanced_results"]:
+                     "example_enhanced_results", "example_playwright_downloads"]:
         if not os.path.exists(dir_name):
             os.makedirs(dir_name)
 
@@ -324,6 +334,8 @@ def main():
         ("批量下载 + 进度跟踪", example_batch_download_with_progress),
         ("保存增强版结果", example_save_enhanced_results)
     ]
+
+    print("提示: `example_playwright_literature_test_tool()` 需要人工确认下载，默认不在批量示例中自动执行。")
 
     completed = []
     failed = []
