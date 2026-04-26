@@ -4,6 +4,8 @@ import argparse
 import json
 import logging
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +15,9 @@ try:
 except ImportError:
     from literature_searcher import LiteratureSearcher
     from pdf_downloader import PDFDownloader
+
+
+DEFAULT_DOWNLOAD_WORKERS = 2
 
 
 LOGGER_NAMESPACE = "ultimate_downloader"
@@ -40,6 +45,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-download-pdfs",
         action="store_true",
         help="只检索并写入结果，不启动 PDF 下载",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help=(
+            "PDF 下载并发数，默认读取环境变量 PDFDOWNLOADER_MAX_WORKERS，"
+            f"再退回到 {DEFAULT_DOWNLOAD_WORKERS}。Europe PMC 通道并发上限由"
+            " PDFDownloader 配置项 europepmc_max_concurrency 控制。"
+        ),
     )
     return parser
 
@@ -71,6 +86,7 @@ def main(
             download_dir=args.download_dir,
             enabled=not args.no_download_pdfs,
             downloader_factory=downloader_factory,
+            max_workers=_resolve_max_workers(args.workers),
         )
         payload = _build_payload(args.query, result)
         payload["download_stats"] = download_stats
@@ -124,6 +140,7 @@ def _download_search_results(
     download_dir: str,
     enabled: bool,
     downloader_factory=PDFDownloader,
+    max_workers: int = DEFAULT_DOWNLOAD_WORKERS,
 ) -> dict:
     literature_list = _collect_literature_for_download(result)
     stats = {
@@ -141,6 +158,7 @@ def _download_search_results(
             "exception": 0,
         },
         "failures": [],
+        "workers": max(1, int(max_workers or 1)),
     }
 
     if not enabled:
@@ -161,41 +179,46 @@ def _download_search_results(
         _log_download_breakdown(stats)
         return stats
 
-    logger.info("启动PDF下载: candidates=%s, download_dir=%s", len(literature_list), download_dir)
+    use_concurrent = stats["workers"] > 1 and callable(
+        getattr(downloader, "download_pdf_detailed", None)
+    )
 
-    for literature in literature_list:
-        stats["attempted"] += 1
+    logger.info(
+        "启动PDF下载: candidates=%s, download_dir=%s, workers=%s, mode=%s",
+        len(literature_list),
+        download_dir,
+        stats["workers"],
+        "concurrent" if use_concurrent else "sequential",
+    )
+
+    stats_lock = threading.Lock()
+
+    def _record_outcome(literature, outcome: dict, *, ok: bool) -> None:
         title_hint = _title_hint(literature)
-        try:
-            ok = downloader.download_pdf(literature)
-        except Exception:
-            stats["failed"] += 1
-            stats["buckets"]["exception"] += 1
-            stats["failures"].append(
-                {
-                    "reason": "exception",
-                    "pmid": getattr(literature, "pmid", None),
-                    "title": title_hint,
-                }
-            )
-            logger.error(
-                "PDF下载异常: title=%r, pmid=%s",
-                title_hint,
-                getattr(literature, "pmid", None),
-                exc_info=True,
-            )
-            continue
-
-        outcome = getattr(downloader, "last_outcome", None) or {}
         reason = outcome.get("reason") or ("success" if ok else "browser_failed")
         source = outcome.get("source") or ""
         pmcid = outcome.get("pmcid")
         pmid = getattr(literature, "pmid", None)
-
+        doi = getattr(literature, "doi", None)
+        with stats_lock:
+            stats["attempted"] += 1
+            if ok:
+                stats["succeeded"] += 1
+                bucket_key = f"success_{source}" if source else "success_unknown"
+                stats["buckets"][bucket_key] = stats["buckets"].get(bucket_key, 0) + 1
+            else:
+                stats["failed"] += 1
+                stats["buckets"][reason] = stats["buckets"].get(reason, 0) + 1
+                stats["failures"].append(
+                    {
+                        "reason": reason,
+                        "pmid": pmid,
+                        "pmcid": pmcid,
+                        "title": title_hint,
+                        "doi": doi,
+                    }
+                )
         if ok:
-            stats["succeeded"] += 1
-            bucket_key = f"success_{source}" if source else "success_unknown"
-            stats["buckets"][bucket_key] = stats["buckets"].get(bucket_key, 0) + 1
             logger.info(
                 "PDF下载成功: source=%s, pmid=%s, pmcid=%s, title=%r",
                 source or "unknown",
@@ -203,34 +226,96 @@ def _download_search_results(
                 pmcid,
                 title_hint,
             )
-            continue
+        else:
+            logger.warning(
+                "PDF下载失败: reason=%s, pmid=%s, pmcid=%s, doi=%s, title=%r",
+                reason,
+                pmid,
+                pmcid,
+                doi,
+                title_hint,
+            )
 
-        stats["failed"] += 1
-        stats["buckets"][reason] = stats["buckets"].get(reason, 0) + 1
-        stats["failures"].append(
-            {
-                "reason": reason,
-                "pmid": pmid,
-                "pmcid": pmcid,
-                "title": title_hint,
-                "doi": getattr(literature, "doi", None),
-            }
-        )
-        # 这里再补一行明确的失败日志，方便用 grep "PDF下载失败" 一次性过滤所有失败条目
-        logger.warning(
-            "PDF下载失败: reason=%s, pmid=%s, pmcid=%s, doi=%s, title=%r",
-            reason,
-            pmid,
-            pmcid,
-            getattr(literature, "doi", None),
+    def _record_exception(literature, exc: BaseException) -> None:
+        title_hint = _title_hint(literature)
+        pmid = getattr(literature, "pmid", None)
+        with stats_lock:
+            stats["attempted"] += 1
+            stats["failed"] += 1
+            stats["buckets"]["exception"] = stats["buckets"].get("exception", 0) + 1
+            stats["failures"].append(
+                {
+                    "reason": "exception",
+                    "pmid": pmid,
+                    "title": title_hint,
+                }
+            )
+        logger.error(
+            "PDF下载异常: title=%r, pmid=%s, error=%s",
             title_hint,
+            pmid,
+            exc,
+            exc_info=(type(exc), exc, exc.__traceback__),
         )
+
+    if use_concurrent:
+        # 推荐路径：每个 future 拿到自己的 outcome dict，避免 last_outcome 在多线程下竞态。
+        worker_fn = downloader.download_pdf_detailed
+        with ThreadPoolExecutor(
+            max_workers=stats["workers"], thread_name_prefix="pdfdownload"
+        ) as pool:
+            future_to_lit = {
+                pool.submit(worker_fn, literature): literature
+                for literature in literature_list
+            }
+            for future in as_completed(future_to_lit):
+                literature = future_to_lit[future]
+                try:
+                    outcome = future.result()
+                except Exception as exc:
+                    _record_exception(literature, exc)
+                    continue
+                ok = bool(outcome.get("success"))
+                _record_outcome(literature, outcome, ok=ok)
+    else:
+        # 兼容路径：旧版 downloader 没有 download_pdf_detailed，或显式 workers=1。
+        for literature in literature_list:
+            try:
+                ok = downloader.download_pdf(literature)
+            except Exception as exc:
+                _record_exception(literature, exc)
+                continue
+            outcome = getattr(downloader, "last_outcome", None) or {}
+            if not outcome:
+                outcome = {
+                    "success": ok,
+                    "reason": "success" if ok else "browser_failed",
+                    "source": None,
+                    "pmcid": None,
+                }
+            _record_outcome(literature, outcome, ok=ok)
 
     if stats["attempted"]:
         stats["success_rate"] = round(stats["succeeded"] / stats["attempted"] * 100, 1)
 
     _log_download_breakdown(stats)
     return stats
+
+
+def _resolve_max_workers(cli_value: int | None) -> int:
+    if cli_value is not None:
+        return max(1, int(cli_value))
+    env_value = os.environ.get("PDFDOWNLOADER_MAX_WORKERS")
+    if env_value:
+        try:
+            return max(1, int(env_value))
+        except ValueError:
+            logger.warning(
+                "PDFDOWNLOADER_MAX_WORKERS=%r 不是整数，回退默认值 %s",
+                env_value,
+                DEFAULT_DOWNLOAD_WORKERS,
+            )
+    return DEFAULT_DOWNLOAD_WORKERS
 
 
 def _title_hint(literature) -> str:

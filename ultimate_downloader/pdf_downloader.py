@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import queue
 import random
 import re
 import threading
@@ -18,13 +19,23 @@ except ImportError:  # pragma: no cover - requests is expected in normal runtime
 
 try:
     from .literature_searcher import Literature
+    from .find_pmcid import (
+        NCBI_IDCONV_URL as PMC_IDCONV_URL,
+        PMCIDResolver,
+        normalize_pmcid as _module_normalize_pmcid,
+        strip_pmc_prefix as _module_strip_pmc_prefix,
+    )
 except ImportError:
-    from literature_searcher import Literature
+    from literature_searcher import Literature  # type: ignore
+    from find_pmcid import (  # type: ignore
+        NCBI_IDCONV_URL as PMC_IDCONV_URL,
+        PMCIDResolver,
+        normalize_pmcid as _module_normalize_pmcid,
+        strip_pmc_prefix as _module_strip_pmc_prefix,
+    )
 
 
 logger = logging.getLogger("ultimate_downloader.pdf_downloader")
-
-PMC_IDCONV_URL = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -51,28 +62,69 @@ class PDFDownloader:
         self._playwright_factory = playwright_factory
         self._sleep_func = sleep_func
         self._time_func = time_func
-        self._pmcid_cache: dict[str, Optional[str]] = {}
-        self._browser_fallback_semaphore = threading.Semaphore(1)
+        # PMID/DOI -> PMCID 的多通道解析器。注意：缓存挂在 resolver 内部，
+        # 进程级共享、线程安全；不再单独维护 _pmcid_cache 字段。
+        self._pmcid_resolver = PMCIDResolver(
+            session=self.session,
+            contact_email=self._contact_email(),
+            tool_name=self.config.get("pmc_tool_name", "pdfdownloader"),
+            rate_limit_wait=self._rate_limit_wait,
+            timeout=float(self.config.get("pmcid_resolve_timeout", 15.0)),
+            strategies=self.config.get("pmcid_resolve_strategies"),
+            cache_negative=bool(self.config.get("pmcid_cache_negative", True)),
+            log=logger,
+        )
+
+        # 浏览器并发：两条通道各自独立的信号量与 worker_id 池。
+        # 默认 Europe PMC = 2，NCBI PMC = 1（NCBI 反爬更严，谨慎并发）。
+        europe_max = max(1, int(self.config.get("europepmc_max_concurrency", 2)))
+        ncbi_max = max(1, int(self.config.get("ncbi_pmc_max_concurrency", 1)))
+        self._europepmc_semaphore = threading.Semaphore(europe_max)
+        self._ncbi_pmc_semaphore = threading.Semaphore(ncbi_max)
+        self._europepmc_worker_pool = self._build_worker_pool(europe_max)
+        self._ncbi_pmc_worker_pool = self._build_worker_pool(ncbi_max)
+
+        # 节奏限速按 source 分桶；锁仅保护 dict 自身，避免单 source 卡住所有 source。
         self._browser_fallback_lock = threading.Lock()
-        self._last_browser_fallback_time = 0.0
+        self._last_browser_fallback_times: dict[str, float] = {}
+
         self._ncbi_pmc_browser_downloader = NCBIPMCBrowserDownloader(self)
-        # 由 download_pdf 在每次调用结束后写入，调用方可以读取细节用于日志或统计。
-        # 串行场景下可信；并行场景下需要外部加锁。
+        # 由 download_pdf 在每次调用结束后写入。
+        # 注意：并发场景下该字段会被多个 worker 互相覆盖，
+        # 调用方在并发时务必使用 ``download_pdf_detailed`` 拿到的返回 dict，
+        # 不要读 ``last_outcome``。
         self.last_outcome: dict[str, Any] = {}
+
+    @staticmethod
+    def _build_worker_pool(size: int) -> "queue.Queue[int]":
+        """生成一个 worker_id token 池，每个 token 对应一个独立 profile 目录。"""
+        pool: "queue.Queue[int]" = queue.Queue()
+        for worker_id in range(max(1, size)):
+            pool.put(worker_id)
+        return pool
 
     # ------- public API -------
 
     def download_pdf(self, literature: Literature, force: bool = False) -> bool:
         """下载 PDF：先尝试 Europe PMC，失败后回退到 NCBI PMC 页面。
 
-        返回 bool 仅表示成败；详情请通过 ``self.last_outcome`` 获取，
-        包括 ``reason`` (``success`` / ``no_pmid`` / ``no_pmcid`` /
-        ``browser_failed``)、命中的 ``source``、``pmcid`` 等。
+        返回 bool 仅表示成败；详情请通过 ``download_pdf_detailed`` 拿到的 dict
+        获取（包括 ``reason`` / ``source`` / ``pmcid`` / ``pdf_url`` 等）。
+        ``self.last_outcome`` 在串行场景下也会被同步更新，但**并发场景下**
+        会被多个 worker 互相覆盖，请改用 ``download_pdf_detailed``。
         """
         del force
+        return bool(self.download_pdf_detailed(literature).get("success"))
+
+    def download_pdf_detailed(self, literature: Literature) -> dict[str, Any]:
+        """与 :meth:`download_pdf` 相同流程，但直接返回 outcome dict。
+
+        并发安全：每次调用产生一份独立的返回值；调用方应直接消费返回值，
+        不要依赖 ``self.last_outcome``（在并发下会被覆盖）。
+        """
         outcome = self._download_with_outcome(literature)
         self.last_outcome = outcome
-        return bool(outcome.get("success"))
+        return outcome
 
     def _download_with_outcome(self, literature: Literature) -> dict[str, Any]:
         title_hint = self._title_hint(literature)
@@ -93,11 +145,13 @@ class PDFDownloader:
                 "detail": "literature has no PMID",
             }
 
-        pmcid = self._normalize_pmcid(self._resolve_pmcid(pmid))
+        doi = (getattr(literature, "doi", None) or "").strip() or None
+        pmcid = self._pmcid_resolver.resolve(pmid=pmid, doi=doi)
         if not pmcid:
             logger.info(
-                "下载跳过(no_pmcid): pmid=%s, title=%r",
+                "下载跳过(no_pmcid): pmid=%s, doi=%s, title=%r",
                 pmid,
+                doi,
                 title_hint,
             )
             return {
@@ -151,51 +205,33 @@ class PDFDownloader:
             return title[:77] + "..."
         return title
 
-    def _resolve_pmcid(self, pmid: str | None) -> Optional[str]:
-        """通过 NCBI PMC idconv API 将 PMID 转成 PMCID 数字部分。"""
-        if not pmid:
+    def _resolve_pmcid(
+        self,
+        pmid: str | None,
+        *,
+        doi: Optional[str] = None,
+    ) -> Optional[str]:
+        """通过 :class:`find_pmcid.PMCIDResolver` 把 PMID/DOI 解析成 PMCID 数字部分。
+
+        与旧实现的接口差异：
+        - 现在接受可选 ``doi`` kwarg；老调用 ``self._resolve_pmcid(pmid)`` 仍然成立。
+        - 返回数字部分（如 ``'1234567'``），与旧实现一致；上层若需 ``PMC1234567``
+          请用 :meth:`_normalize_pmcid` 包一层。
+        """
+        normalized = self._pmcid_resolver.resolve(pmid=pmid, doi=doi)
+        if not normalized:
             return None
-
-        normalized_pmid = str(pmid).strip()
-        if not normalized_pmid:
-            return None
-
-        if normalized_pmid in self._pmcid_cache:
-            return self._pmcid_cache[normalized_pmid]
-
-        try:
-            self._rate_limit_wait()
-            response = self.session.get(
-                PMC_IDCONV_URL,
-                params={
-                    "ids": normalized_pmid,
-                    "idtype": "pmid",
-                    "format": "json",
-                    "tool": self.config.get("pmc_tool_name", "pdfdownloader"),
-                    "email": self._contact_email(),
-                },
-                timeout=15,
-            )
-            response.raise_for_status()
-            payload = response.json()
-
-            for record in payload.get("records", []):
-                pmcid = self._strip_pmc_prefix(record.get("pmcid"))
-                if pmcid:
-                    self._pmcid_cache[normalized_pmid] = pmcid
-                    return pmcid
-        except Exception as exc:
-            logger.debug("PMCID 解析失败 - PMID: %s, 错误: %s", normalized_pmid, exc)
-
-        self._pmcid_cache[normalized_pmid] = None
-        return None
+        return _module_strip_pmc_prefix(normalized)
 
     def _get_pmc_article_url(self, literature: Literature) -> Optional[str]:
         """为文献生成 NCBI PMC HTML 文章页 URL。"""
-        pmcid = self._resolve_pmcid(literature.pmid)
+        pmcid = self._pmcid_resolver.resolve(
+            pmid=literature.pmid,
+            doi=getattr(literature, "doi", None),
+        )
         if not pmcid:
             return None
-        return f"https://pmc.ncbi.nlm.nih.gov/articles/PMC{pmcid}/"
+        return f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"
 
     def _download_europepmc_browser_fallback(
         self,
@@ -216,19 +252,20 @@ class PDFDownloader:
         if pmcid_hint:
             pmcid = self._normalize_pmcid(pmcid_hint)
         else:
-            if not literature.pmid:
+            doi = (getattr(literature, "doi", None) or "").strip() or None
+            if not literature.pmid and not doi:
                 logger.info(
-                    "Europe PMC 跳过：文献无 PMID — title=%r, doi=%s",
+                    "Europe PMC 跳过：文献无 PMID 也无 DOI — title=%r",
                     self._title_hint(literature),
-                    literature.doi or "",
                 )
                 return False
 
-            pmcid = self._normalize_pmcid(self._resolve_pmcid(literature.pmid))
+            pmcid = self._pmcid_resolver.resolve(pmid=literature.pmid, doi=doi)
             if not pmcid:
                 logger.info(
-                    "Europe PMC 跳过：无法解析 PMCID — PMID=%s, title=%r",
+                    "Europe PMC 跳过：无法解析 PMCID — PMID=%s, doi=%s, title=%r",
                     literature.pmid,
+                    doi,
                     self._title_hint(literature),
                 )
                 return False
@@ -242,14 +279,15 @@ class PDFDownloader:
             return False
 
         acquire_timeout = float(self.config.get("browser_fallback_acquire_timeout", 5))
-        if not self._browser_fallback_semaphore.acquire(timeout=acquire_timeout):
+        worker_id = self._acquire_browser_slot(source="Europe PMC", timeout=acquire_timeout)
+        if worker_id is None:
             logger.warning("Europe PMC 浏览器保底并发槽位忙，跳过本次尝试")
             return False
 
         stage = "初始化"
         started_at = time.time()
         try:
-            self._wait_for_browser_fallback_interval()
+            self._wait_for_browser_fallback_interval("Europe PMC")
             pdf_path = self.download_dir / self._browser_pdf_filename(literature)
             timeout_ms = int(
                 self.config.get(
@@ -261,8 +299,10 @@ class PDFDownloader:
             user_agent = self.config.get("browser_fallback_user_agent", DEFAULT_USER_AGENT)
 
             self._rate_limit_wait()
-            logger.info("Europe PMC 浏览器保底使用 PMCID: %s", pmcid)
-            logger.info("尝试 Europe PMC 浏览器保底下载: %s", article_url)
+            logger.info(
+                "Europe PMC 下载使用 PMCID: %s (worker=%s)", pmcid, worker_id
+            )
+            logger.info("尝试 Europe PMC 下载: %s", article_url)
 
             with playwright_factory() as playwright:
                 browser, context = self._create_browser_context(
@@ -270,6 +310,7 @@ class PDFDownloader:
                     headless=headless,
                     user_agent=user_agent,
                     source_name="Europe PMC",
+                    worker_id=worker_id,
                 )
                 page = context.new_page()
 
@@ -330,11 +371,11 @@ class PDFDownloader:
                 pdf_path,
                 literature,
                 article_url,
-                f"Europe PMC 浏览器保底下载成功: {pdf_path}",
+                f"Europe PMC 下载成功: {pdf_path}",
             )
         except timeout_error:
             logger.warning(
-                "Europe PMC 浏览器保底超时: stage=%s, url=%s, elapsed=%.1fs",
+                "Europe PMC 超时: stage=%s, url=%s, elapsed=%.1fs",
                 stage,
                 article_url,
                 time.time() - started_at,
@@ -343,7 +384,7 @@ class PDFDownloader:
             return False
         except Exception as exc:
             logger.warning(
-                "Europe PMC 浏览器保底失败: stage=%s, url=%s, elapsed=%.1fs, error=%s",
+                "Europe PMC 失败: stage=%s, url=%s, elapsed=%.1fs, error=%s",
                 stage,
                 article_url,
                 time.time() - started_at,
@@ -352,36 +393,24 @@ class PDFDownloader:
             )
             return False
         finally:
-            self._browser_fallback_semaphore.release()
+            self._release_browser_slot(source="Europe PMC", worker_id=worker_id)
 
     @staticmethod
     def _normalize_pmcid(pmcid: Optional[str]) -> Optional[str]:
-        """规范化 PMCID，统一返回 `PMC1234567` 形式。"""
-        stripped = PDFDownloader._strip_pmc_prefix(pmcid)
-        if not stripped:
-            return None
-        return f"PMC{stripped}"
+        """规范化 PMCID，统一返回 ``'PMC1234567'``；非法 / 空值返回 ``None``。"""
+        return _module_normalize_pmcid(pmcid)
 
     @staticmethod
     def _build_europepmc_article_url(pmcid: Optional[str]) -> Optional[str]:
         """根据 PMCID 构造 Europe PMC 文章页 URL。"""
-        normalized = PDFDownloader._normalize_pmcid(pmcid)
+        normalized = _module_normalize_pmcid(pmcid)
         if not normalized:
             return None
         return f"https://europepmc.org/articles/{normalized}"
 
     @staticmethod
     def _strip_pmc_prefix(pmcid: Any) -> Optional[str]:
-        if not pmcid:
-            return None
-
-        value = str(pmcid).strip().upper()
-        if value.startswith("PMC"):
-            value = value[3:]
-
-        if not value or not value.isdigit():
-            return None
-        return value
+        return _module_strip_pmc_prefix(pmcid)
 
     def _download_pdf_with_playwright_request(self, context, pdf_url: str, pdf_path: Path, timeout_ms: int) -> bool:
         try:
@@ -697,13 +726,55 @@ class PDFDownloader:
 
     def _wait_for_browser_fallback_interval(self, source_name: str = "Europe PMC") -> None:
         min_interval = float(self.config.get("browser_fallback_min_interval", 5.0))
+        if min_interval <= 0:
+            return
+        source_key = source_name.strip().lower() or "default"
+        # 锁住 dict 读改写一段，sleep 也在锁内 —— 这样可以保证同一 source 的两次
+        # 浏览器启动至少间隔 min_interval；不同 source 互不阻塞。
         with self._browser_fallback_lock:
-            elapsed = self._time_func() - self._last_browser_fallback_time
+            last = self._last_browser_fallback_times.get(source_key, 0.0)
+            elapsed = self._time_func() - last
             wait_time = max(0.0, min_interval - elapsed)
             if wait_time > 0:
                 logger.info("%s 浏览器下载限频等待: %.2f 秒", source_name, wait_time)
                 self._sleep_func(wait_time)
-            self._last_browser_fallback_time = self._time_func()
+            self._last_browser_fallback_times[source_key] = self._time_func()
+
+    # ---------------- 并发槽位 / worker_id 管理 ----------------
+
+    def _acquire_browser_slot(
+        self,
+        *,
+        source: str,
+        timeout: float,
+    ) -> Optional[int]:
+        """取一个浏览器 worker_id；返回 None 表示槽位忙，由调用方降级处理。
+
+        Europe PMC 与 NCBI PMC 各自独立的 Semaphore + worker_id Queue，
+        worker_id 用来给 ``_playwright_profile_dir`` 选互不冲突的 profile 目录。
+        """
+        semaphore, pool = self._semaphore_and_pool_for(source)
+        if not semaphore.acquire(timeout=timeout):
+            return None
+        try:
+            worker_id = pool.get(timeout=timeout)
+        except queue.Empty:
+            semaphore.release()
+            return None
+        return worker_id
+
+    def _release_browser_slot(self, *, source: str, worker_id: int) -> None:
+        semaphore, pool = self._semaphore_and_pool_for(source)
+        try:
+            pool.put_nowait(worker_id)
+        finally:
+            semaphore.release()
+
+    def _semaphore_and_pool_for(self, source: str) -> tuple[threading.Semaphore, "queue.Queue[int]"]:
+        key = source.strip().lower()
+        if key in {"ncbi pmc", "ncbi_pmc", "ncbi"}:
+            return self._ncbi_pmc_semaphore, self._ncbi_pmc_worker_pool
+        return self._europepmc_semaphore, self._europepmc_worker_pool
 
     def _get_playwright_factory(self) -> tuple[Optional[Callable[[], Any]], type[Exception]]:
         if self._playwright_factory is not None:
@@ -725,6 +796,7 @@ class PDFDownloader:
         headless: bool,
         user_agent: str,
         source_name: str,
+        worker_id: int = 0,
         extra_launch_args: Optional[list[str]] = None,
         ignore_default_args: Optional[list[str]] = None,
         extra_context_options: Optional[dict[str, Any]] = None,
@@ -756,9 +828,14 @@ class PDFDownloader:
             launch_options["ignore_default_args"] = list(ignore_default_args)
 
         if self.config.get("browser_fallback_persistent_context", True):
-            profile_dir = self._playwright_profile_dir(source_name)
+            profile_dir = self._playwright_profile_dir(source_name, worker_id=worker_id)
             try:
-                logger.info("%s 使用持久化 Playwright profile: %s", source_name, profile_dir)
+                logger.info(
+                    "%s 使用持久化 Playwright profile: %s (worker=%s)",
+                    source_name,
+                    profile_dir,
+                    worker_id,
+                )
                 context = playwright.chromium.launch_persistent_context(
                     str(profile_dir),
                     **launch_options,
@@ -776,12 +853,16 @@ class PDFDownloader:
         context = browser.new_context(**context_options)
         return browser, context
 
-    def _playwright_profile_dir(self, source_name: str) -> Path:
+    def _playwright_profile_dir(self, source_name: str, worker_id: int = 0) -> Path:
         configured = self.config.get("browser_fallback_user_data_dir") or os.environ.get(
             "PDFDOWNLOADER_PLAYWRIGHT_PROFILE_DIR"
         )
         base_dir = Path(configured) if configured else self.download_dir / ".playwright_profile"
-        safe_source = re.sub(r"[^a-zA-Z0-9_-]+", "_", source_name.strip().lower())
+        safe_source = re.sub(r"[^a-zA-Z0-9_-]+", "_", source_name.strip().lower()) or "default"
+        # worker_id=0 沿用旧路径 europe_pmc / ncbi_pmc，避免老用户的持久化 profile 失效；
+        # worker_id>=1 才挂后缀 _w1 / _w2 ...
+        if worker_id > 0:
+            safe_source = f"{safe_source}_w{worker_id}"
         profile_dir = base_dir / safe_source
         profile_dir.mkdir(parents=True, exist_ok=True)
         return profile_dir
@@ -1138,7 +1219,7 @@ class NCBIPMCBrowserDownloader:
                 exc,
             )
 
-    def _create_stealth_context(self, playwright):
+    def _create_stealth_context(self, playwright, *, worker_id: int = 0):
         headless = self.owner._browser_headless()
         user_agent = self.owner.config.get("browser_fallback_user_agent", DEFAULT_USER_AGENT)
 
@@ -1169,6 +1250,7 @@ class NCBIPMCBrowserDownloader:
             headless=headless,
             user_agent=user_agent,
             source_name=self.SOURCE_NAME,
+            worker_id=worker_id,
             extra_launch_args=extra_launch_args,
             ignore_default_args=ignore_default_args,
             extra_context_options=extra_context_options,
@@ -1219,19 +1301,20 @@ class NCBIPMCBrowserDownloader:
         if pmcid_hint:
             pmcid = self.owner._normalize_pmcid(pmcid_hint)
         else:
-            if not literature.pmid:
+            doi = (getattr(literature, "doi", None) or "").strip() or None
+            if not literature.pmid and not doi:
                 logger.info(
-                    "NCBI PMC 跳过：文献无 PMID — title=%r, doi=%s",
+                    "NCBI PMC 跳过：文献无 PMID 也无 DOI — title=%r",
                     self.owner._title_hint(literature),
-                    literature.doi or "",
                 )
                 return False
 
-            pmcid = self.owner._normalize_pmcid(self.owner._resolve_pmcid(literature.pmid))
+            pmcid = self.owner._pmcid_resolver.resolve(pmid=literature.pmid, doi=doi)
             if not pmcid:
                 logger.info(
-                    "NCBI PMC 跳过：无法解析 PMCID — PMID=%s, title=%r",
+                    "NCBI PMC 跳过：无法解析 PMCID — PMID=%s, doi=%s, title=%r",
                     literature.pmid,
+                    doi,
                     self.owner._title_hint(literature),
                 )
                 return False
@@ -1251,8 +1334,16 @@ class NCBIPMCBrowserDownloader:
         if playwright_factory is None:
             return False
 
-        acquire_timeout = float(self.owner.config.get("browser_fallback_acquire_timeout", 5))
-        if not self.owner._browser_fallback_semaphore.acquire(timeout=acquire_timeout):
+        acquire_timeout = float(
+            self.owner.config.get(
+                "ncbi_pmc_browser_acquire_timeout",
+                self.owner.config.get("browser_fallback_acquire_timeout", 60),
+            )
+        )
+        worker_id = self.owner._acquire_browser_slot(
+            source=self.SOURCE_NAME, timeout=acquire_timeout
+        )
+        if worker_id is None:
             logger.warning("NCBI PMC 浏览器兜底并发槽位忙，跳过本次尝试")
             return False
 
@@ -1269,11 +1360,13 @@ class NCBIPMCBrowserDownloader:
             )
             referer = self._pick_referer()
 
-            logger.info("NCBI PMC 页面兜底使用 PMCID: %s", pmcid)
+            logger.info(
+                "NCBI PMC 页面兜底使用 PMCID: %s (worker=%s)", pmcid, worker_id
+            )
             logger.info("尝试 NCBI PMC 页面兜底下载: %s (referer=%s)", article_url, referer)
 
             with playwright_factory() as playwright:
-                browser, context = self._create_stealth_context(playwright)
+                browser, context = self._create_stealth_context(playwright, worker_id=worker_id)
                 page = context.new_page()
 
                 try:
@@ -1411,7 +1504,7 @@ class NCBIPMCBrowserDownloader:
             )
             return False
         finally:
-            self.owner._browser_fallback_semaphore.release()
+            self.owner._release_browser_slot(source=self.SOURCE_NAME, worker_id=worker_id)
 
     @classmethod
     def _page_has_access_challenge(cls, page) -> bool:

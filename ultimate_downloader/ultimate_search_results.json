@@ -1,0 +1,1156 @@
+{
+  "query": "pancreatic tumor",
+  "generated_at": "2026-04-26T13:30:21",
+  "pubmed_query": "\"pancreatic\"[TIAB] AND \"tumor\"[TIAB]",
+  "semantic_scholar_query": "pancreatic tumor",
+  "pubmed": [
+    {
+      "title": "SRSF12 deficiency enhances tumor innervation and accelerates pancreatic tumorigenesis.",
+      "authors": [
+        "Min-Wei Yang",
+        "Qin-Yuan Jia",
+        "Da-Peng Xu",
+        "Yan-Nan Xu",
+        "Yan-Miao Huo",
+        "De-Jun Liu",
+        "Jian-Yu Yang",
+        "Xue-Liang Fu",
+        "Ding Ma",
+        "Zong-Hao Duan",
+        "Yi-Fan Yin",
+        "Xue-Shi-Yu Ma",
+        "Kan Xu",
+        "Rong Hua",
+        "Jun-Feng Zhang",
+        "Yong-Wei Sun",
+        "Wei Liu"
+      ],
+      "abstract": "The peripheral nervous system significantly determines the fate of solid tumors and their microenvironment. In neurotropic malignancies such as pancreatic and prostate cancer, denervation in animal models demonstrate significantly delays in tumor initiation and progression, underscoring the critical neural dependency of these cancers. While tumor innervation establishes a structural basis for the neuromodulatory effects, the degree of innervation exhibits marked heterogeneity across tumor types, and its regulatory mechanisms remain poorly characterized. In this study, we screened genes associated with innervation status in pancreatic cancer and identified the splicing factor SRSF12 as a critical gene related to tumor innervation. In clinical samples, SRSF12 was expressed at low levels in pancreatic cancer tissues, and its downregulation was linked to poor prognosis in patients. Then we crossed Kras mutation and Srsf12 knockout mice (KrasG12DSrsf12 fl/fl) together with Srsf12 fl/flPdx1cre mice and found that depletion of Srsf12 accelerated Kras-driven pancreatic tumorigenesis and enhanced tumor innervation. Furthermore, we demonstrated that SRSF12 inhibits neurite outgrowth primarily by generating a LAMA3 splice isoform that lacks the fourth and fifth LG (G45) domains. Mechanistically, G45 promotes tumor innervation by activating ITGB1 and FAK in neurons. Together, our findings delineate SRSF12 as a novel suppressor of tumor innervation and pancreatic tumorigenesis, while also identifying a tumor-specific target for SRSF12-deficient pancreatic cancer.",
+      "publication_date": "2025",
+      "journal": "Cancer letters",
+      "doi": "10.1016/j.canlet.2025.217563",
+      "pmid": "39986371",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Bioengineering Approaches for the Pancreatic Tumor Organoids Research and Application.",
+      "authors": [
+        "Taiyu Song",
+        "Bin Kong",
+        "Rui Liu",
+        "Yuan Luo",
+        "Yongan Wang",
+        "Yuanjin Zhao"
+      ],
+      "abstract": "Pancreatic cancer is a highly lethal form of digestive malignancy that poses significant health risks to individuals worldwide. Chemotherapy-based comprehensive treatment is the primary therapeutic approach for midlife and late-life patients. Nevertheless, the heterogeneity of the tumor and individual genetic backgrounds result in substantial variations in drug sensitivity among patients, rendering a single treatment regimen unsuitable for all patients. Conventional pancreatic cancer tumor organoid models are capable of emulating the biological traits of pancreatic cancer and are utilized in drug development and screening. However, these tumor organoids can still not mimic the tumor microenvironment (TME) in vivo, and the poor controllability in the preparation process hinders translation from essential drug screening to clinical pharmacological therapy. In recent years, many engineering methods with remarkable results have been used to develop pancreatic cancer organoid models, including bio-hydrogel, co-culture, microfluidic, and gene editing. Here, this work summarizes and analyzes the recent developments in engineering pancreatic tumor organoid models. In addition, the future direction of improving engineered pancreatic cancer organoids is discussed for their application prospects in clinical treatment.",
+      "publication_date": "2024",
+      "journal": "Advanced healthcare materials",
+      "doi": "10.1002/adhm.202300984",
+      "pmid": "37694339",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Targeting the pancreatic tumor microenvironment by plant-derived products and their nanoformulations.",
+      "authors": [
+        "Mohamed J Saadh",
+        "Mohammed Ahmed Mustafa",
+        "H Malathi",
+        "Gunveen Ahluwalia",
+        "Sumeet Kaur",
+        "Mohammad Abd Alrazaq Hameed Al-Dulaimi",
+        "Mahmood Hasen Shuhata Alubiady",
+        "Salah Hassan Zain Al-Abdeen",
+        "Hussein Ghafel Shakier",
+        "Mohammed Shnain Ali",
+        "Irfan Ahmad",
+        "Munther Kadhim Abosaoda"
+      ],
+      "abstract": "Pancreatic cancer remains a significant health issue with limited treatment options. The tumor stroma, a complex environment made up of different cells and proteins, plays a crucial role in tumor growth and chemoresistance. Targeting tumor stroma, consisting of diverse non-tumor cells such as fibroblasts, extracellular matrix (ECM), immune cells, and also pre-vascular cells is encouraging for remodeling solid cancers, such as pancreatic cancer. Remodeling the stroma of pancreas tumors can be suggested as a strategy for reducing resistance to chemo/immunotherapy. Several studies have shown that phytochemicals from plants can affect the tumor environment and have anti-cancer properties. By targeting key pathways involved in stromal activation, phytochemicals may disrupt communication between the tumor and stroma and make tumor cells more sensitive to different treatments. Additionally, phytochemicals have immunomodulatory and anti-angiogenic properties, all of which contribute to their potential in treating pancreatic cancer. This review will provide a detailed look at how phytochemicals impact the tumor stroma and their effects on pancreatic tumor growth, spread, and response to treatment. It will also explore the potential of combining phytochemicals with other treatment options like chemotherapy, immunotherapy, and radiation.",
+      "publication_date": "2024",
+      "journal": "Medical oncology (Northwood, London, England)",
+      "doi": "10.1007/s12032-024-02443-0",
+      "pmid": "39001987",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Chemotherapy and tumor microenvironment of pancreatic cancer.",
+      "authors": [
+        "Qiaofei Liu",
+        "Quan Liao",
+        "Yupei Zhao"
+      ],
+      "abstract": "Pancreatic cancer is an extremely dismal malignance. Chemotherapy has been widely applied to treat this intractable tumor. It has exclusive tumor microenvironment (TME), characterized by dense desmoplasia and profound infiltrations of immunosuppressive cells. Interactions between stromal cells and cancer cells play vital roles to affect the biological behaviors of pancreatic cancer. Targeting the stromal components of pancreatic cancer has shown promising results. In addition to the direct toxic effects of chemotherapeutic drugs on cancer cells, they can also remodel the TME, eventually affecting their efficacy. Herein, we reviewed the following four aspects; (1) clinical landmark advances of chemotherapy in pancreatic cancer, since 2000; (2) interactions and mechanisms between stromal cells and pancreatic cancer cells; (3) remodeling effects and mechanisms of chemotherapy on TME; (4) targeting stromal components in pancreatic cancer.",
+      "publication_date": "2017",
+      "journal": "Cancer cell international",
+      "doi": "10.1186/s12935-017-0437-3",
+      "pmid": "28694739",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic Ductal Adenocarcinoma: Characteristics of Tumor Microenvironment and Barriers to Treatment.",
+      "authors": [
+        "Sujata Kane",
+        "Anne Engelhart",
+        "Jessica Guadagno",
+        "Aaron Jones",
+        "Innis Usoro",
+        "Edith Brutcher"
+      ],
+      "abstract": "Pancreatic ductal adenocarcinoma remains a highly aggressive disease, with a 5-year relative survival rate of 10%. Numerous barriers to treatment exist, such as dense desmoplasia, infiltration of immune suppressor cells, inhibitory cytokines, low effector T-cell infiltration, and low tumor mutational burden. These factors help form a highly suppressive tumor microenvironment unique to pancreatic ductal adenocarcinoma. This review outlines barriers to treatment of pancreatic ductal adenocarcinoma by discussing the unique characteristics of the pancreatic tumor microenvironment and the factors that contribute to making pancreatic ductal adenocarcinoma such a challenging disease to treat.",
+      "publication_date": "2020",
+      "journal": "Journal of the advanced practitioner in oncology",
+      "doi": "10.6004/jadpro.2020.11.7.4",
+      "pmid": "33575066",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Tumor-Associated Macrophages in Pancreatic Ductal Adenocarcinoma: Origin, Polarization, Function, and Reprogramming.",
+      "authors": [
+        "Sen Yang",
+        "Qiaofei Liu",
+        "Quan Liao"
+      ],
+      "abstract": "Pancreatic ductal adenocarcinoma (PDAC) is a highly lethal malignancy. PDAC is only cured by surgical resection in its early stage, but there remains a relatively high possibility of recurrence. The development of PDAC is closely associated with the tumor microenvironment. Tumor-associated macrophages (TAMs) are one of the most abundant immune cell populations in the pancreatic tumor stroma. TAMs are inclined to M2 deviation in the tumor microenvironment, which promotes and supports tumor behaviors, including tumorigenesis, immune escape, metastasis, and chemotherapeutic resistance. Herein, we comprehensively reviewed the latest researches on the origin, polarization, functions, and reprogramming of TAMs in PDAC.",
+      "publication_date": "2020",
+      "journal": "Frontiers in cell and developmental biology",
+      "doi": "10.3389/fcell.2020.607209",
+      "pmid": "33505964",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Oncolytic virotherapy against the tumor microenvironment and its potential in pancreatic cancer.",
+      "authors": [
+        "Yalei Zhang",
+        "Ye Li",
+        "Kun Chen",
+        "Ling Qian",
+        "Peng Wang"
+      ],
+      "abstract": "Emerging evidence has revealed the critical role of the tumor microenvironment (TME) in tumor progression, angiogenesis, metastasis, and immunosuppression. Oncolytic viruses (OVs), a versatile therapeutic agent that targets both cancer cells and the TME, have emerged as a promising candidate for antitumor therapy. Strategies of manipulating OVs against the TME include normalization of the tumor vasculature, decomposition of the tumor stroma, and reversion of the immunosuppressive microenvironment. In pancreatic cancer, desmoplastic stroma comprises up to 80% of the tumor mass, accompanied by hypovascularity and profound immunosuppression, conferring a particularly important role to TME-targeted oncolytic virotherapy. Mechanisms and supporting evidence of OVs reversing the tumor-privileged TME and applications of TME-targeted OVs for pancreatic cancer are summarized in this review.",
+      "publication_date": "2022",
+      "journal": "Journal of cancer research and therapeutics",
+      "doi": "10.4103/jcrt.jcrt_91_21",
+      "pmid": "36204869",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Single-cell analysis defines a pancreatic fibroblast lineage that supports anti-tumor immunity.",
+      "authors": [
+        "Colin Hutton",
+        "Felix Heider",
+        "Adrian Blanco-Gomez",
+        "Antonia Banyard",
+        "Alexander Kononov",
+        "Xiaohong Zhang",
+        "Saadia Karim",
+        "Viola Paulus-Hock",
+        "Dale Watt",
+        "Nina Steele",
+        "Samantha Kemp",
+        "Elizabeth K J Hogg",
+        "Joanna Kelly",
+        "Rene-Filip Jackstadt",
+        "Filipa Lopes",
+        "Matteo Menotti",
+        "Luke Chisholm",
+        "Angela Lamarca",
+        "Juan Valle",
+        "Owen J Sansom",
+        "Caroline Springer",
+        "Angeliki Malliri",
+        "Richard Marais",
+        "Marina Pasca di Magliano",
+        "Santiago Zelenay",
+        "Jennifer P Morton",
+        "Claus Jørgensen"
+      ],
+      "abstract": "Fibroblasts display extensive transcriptional heterogeneity, yet functional annotation and characterization of their heterocellular relationships remains incomplete. Using mass cytometry, we chart the stromal composition of 18 murine tissues and 5 spontaneous tumor models, with an emphasis on mesenchymal phenotypes. This analysis reveals extensive stromal heterogeneity across tissues and tumors, and identifies coordinated relationships between mesenchymal and immune cell subsets in pancreatic ductal adenocarcinoma. Expression of CD105 demarks two stable and functionally distinct pancreatic fibroblast lineages, which are also identified in murine and human healthy tissues and tumors. Whereas CD105-positive pancreatic fibroblasts are permissive for tumor growth in vivo, CD105-negative fibroblasts are highly tumor suppressive. This restrictive effect is entirely dependent on functional adaptive immunity. Collectively, these results reveal two functionally distinct pancreatic fibroblast lineages and highlight the importance of mesenchymal and immune cell interactions in restricting tumor growth.",
+      "publication_date": "2021",
+      "journal": "Cancer cell",
+      "doi": "10.1016/j.ccell.2021.06.017",
+      "pmid": "34297917",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic cancer: disease dynamics, tumor biology and the role of the microenvironment.",
+      "authors": [
+        "Daniel Ansari",
+        "Helmut Friess",
+        "Monika Bauden",
+        "Johan Samnegård",
+        "Roland Andersson"
+      ],
+      "abstract": "Pancreatic cancer is known for its propensity to metastasize. Recent studies have challenged the commonly held belief that pancreatic cancer is a stepwise process, where tumor cells disseminate late in primary tumor development. Instead it has been suggested that pancreatic tumor cells may disseminate early and develop independently and in parallel to the primary tumor. Circulating tumor cells can be found in most patients with pancreatic cancer, even in those with localized stage. Also, recent phylogenetic analyses have revealed evidence for a branched evolution where metastatic lineages can develop early in tumor development. In this Review, we discuss current models of pancreatic cancer progression and the importance of the tumor microenvironment, in order to better understand the recalcitrant nature of this disease.",
+      "publication_date": "2018",
+      "journal": "Oncotarget",
+      "doi": "10.18632/oncotarget.24019",
+      "pmid": "29464100",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "[Pictorial Review of Rare Pancreatic Tumors and Tumor-Like Lesions].",
+      "authors": [
+        "Seung Jae Lee",
+        "Sang Soo Shin",
+        "Suk Hee Heo",
+        "Yong Yeon Jeong"
+      ],
+      "abstract": "Various types of tumors and tumor-like lesions may affect the pancreas. Among them, pancreatic ductal adenocarcinoma is the most common and is generally referred to as \"pancreatic cancer.\" Recently, the detection rates of rare pancreatic tumors and tumor-like lesions have increased owing to technological advancements and increased frequency of imaging tests. Considering that rare pancreatic tumors and tumor-like lesions differ from pancreatic ductal adenocarcinoma in terms of the treatment plan and prognosis, the differential diagnosis of these diseases is clinically relevant. Various imaging tests play an important role in the differential diagnoses of rare tumors, such as acinar cell carcinoma and schwannoma, tumor-like lesions, such as autoimmune pancreatitis and inflammatory pseudotumor, and pancreatic ductal adenocarcinoma, but accurately distinguishing these diseases solely based on imaging findings is difficult. The aim of this pictorial review was to present the imaging findings of rare pancreatic tumors and tumor-like lesions and discuss important points for the differential diagnosis.",
+      "publication_date": "2020",
+      "journal": "Taehan Yongsang Uihakhoe chi",
+      "doi": "10.3348/jksr.2020.0022",
+      "pmid": "36238034",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Development of a Tumor-Responsive Nanopolyplex Targeting Pancreatic Cancer Cells and Stroma.",
+      "authors": [
+        "Yuanke Li",
+        "Zhen Zhao",
+        "Hao Liu",
+        "John Peter Fetse",
+        "Akshay Jain",
+        "Chien-Yu Lin",
+        "Kun Cheng"
+      ],
+      "abstract": "Desmoplasia plays a pivotal role in promoting pancreatic cancer progression and is associated with poor clinical outcome. Targeting the desmoplastic tumor microenvironment in combination with chemotherapy is therefore a promising strategy for pancreatic cancer therapy. Here, we report a novel biodegradable copolymer to codeliver LY2109761 (a TGF-β receptor I/II inhibitor) and CPI-613 (a novel chemotherapy agent) to desmoplastic stroma and tumor cells, respectively, in the tumor microenvironment. Hydrophobic CPI-613 is conjugated to the hydrophilic copolymer via a newly designed MMP-2-responsive linker to form a trigger-responsive nanopolyplex. LY2109761 is hydrophobic and encapsulated into the hydrophobic core of the nanopolyplex. The resulting nanopolyplex is modified with a plectin-1-targeting peptide to enhance the accumulation of the nanopolyplex in pancreatic tumors. The nanopolyplex aims to normalize the stroma by blocking the interaction between tumor cells and pancreatic stellate cells to inhibit the activation of pancreatic stellate cells and subsequently reduce the dense extracellular matrix. Normalized stroma increases the penetration of the nanopolyplex into the tumor. The nanopolyplex shows enhanced accumulation in xenograft pancreatic tumors in a biodistribution study. Moreover, the targeted nanopolyplex markedly inhibits tumor growth in an orthotopic pancreatic cancer mouse model by dual-targeting tumor cells and stroma. Overall, the multifunctional nanopolyplex is a promising platform for pancreatic cancer therapy.",
+      "publication_date": "2019",
+      "journal": "ACS applied materials & interfaces",
+      "doi": "10.1021/acsami.9b15116",
+      "pmid": "31769963",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Therapeutic challenges and current immunomodulatory strategies in targeting the immunosuppressive pancreatic tumor microenvironment.",
+      "authors": [
+        "Chin-King Looi",
+        "Felicia Fei-Lei Chung",
+        "Chee-Onn Leong",
+        "Shew-Fung Wong",
+        "Rozita Rosli",
+        "Chun-Wai Mai"
+      ],
+      "abstract": "Pancreatic cancer is one of the most lethal type of cancers, with an overall five-year survival rate of less than 5%. It is usually diagnosed at an advanced stage with limited therapeutic options. To date, no effective treatment options have demonstrated long-term benefits in advanced pancreatic cancer patients. Compared with other cancers, pancreatic cancer exhibits remarkable resistance to conventional therapy and possesses a highly immunosuppressive tumor microenvironment (TME).\nIn this review, we summarized the evidence and unique properties of TME in pancreatic cancer that may contribute to its resistance towards immunotherapies as well as strategies to overcome those barriers. We reviewed the current strategies and future perspectives of combination therapies that (1) promote T cell priming through tumor associated antigen presentation; (2) inhibit tumor immunosuppressive environment; and (3) break-down the desmoplastic barrier which improves tumor infiltrating lymphocytes entry into the TME.\nIt is imperative for clinicians and scientists to understand tumor immunology, identify novel biomarkers, and optimize the position of immunotherapy in therapeutic sequence, in order to improve pancreatic cancer clinical trial outcomes. Our collaborative efforts in targeting pancreatic TME will be the mainstay of achieving better clinical prognosis among pancreatic cancer patients. Ultimately, pancreatic cancer will be a treatable medical condition instead of a death sentence for a patient.",
+      "publication_date": "2019",
+      "journal": "Journal of experimental & clinical cancer research : CR",
+      "doi": "10.1186/s13046-019-1153-8",
+      "pmid": "30987642",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Personalized tumor vaccine for pancreatic cancer.",
+      "authors": [
+        "Shira Orr",
+        "Ling Huang",
+        "James Moser",
+        "Dina Stroopinsky",
+        "Omar Gandarilla",
+        "Cori DeCicco",
+        "Jessica Liegel",
+        "Cansu Tacettin",
+        "Adam Ephraim",
+        "Giulia Cheloni",
+        "Daniela Torres",
+        "Donald Kufe",
+        "Jacalyn Rosenblatt",
+        "Manuel Hidalgo",
+        "Senthil K Muthuswamy",
+        "David Avigan"
+      ],
+      "abstract": "Pancreatic cancer is a highly lethal malignancy often presenting with advanced disease and characterized by resistance to standard chemotherapy. Immune-based therapies such checkpoint inhibition have been largely ineffective such that pancreatic cancer is categorized as an immunologically \"cold tumor\". In the present study, we examine the therapeutic efficacy of a personalized cancer vaccine in which tumor cells are fused with dendritic cells (DC) resulting in the broad induction of antitumor immunity.\nIn the KPC spontaneous pancreatic cancer murine model, we demonstrated that vaccination with DC/KPC fusions led to expansion of pancreatic cancer specific lymphocytes with an activated phenotype. Remarkably, vaccination led to a reduction in tumor bulk and near doubling of median survival in this highly aggressive model. In a second murine pancreatic model (Panc02), vaccination with DC/tumor fusions similarly led to expansion of tumor antigen specific lymphocytes and their infiltration to the tumor site. Having shown efficacy in immunocompetent murine models, we subsequently demonstrated that DC/tumor fusions generated from primary human pancreatic cancer and autologous DCs potently stimulate tumor specific cytotoxic lymphocyte responses.\nDC/tumor fusions induce the activation and expansion of tumor reactive lymphocytes with the capacity to infiltrate into the pancreatic cancer tumor bed.",
+      "publication_date": "2023",
+      "journal": "Cancer immunology, immunotherapy : CII",
+      "doi": "10.1007/s00262-022-03237-x",
+      "pmid": "35834008",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "CD200 is overexpressed in the pancreatic tumor microenvironment and predictive of overall survival.",
+      "authors": [
+        "Jessica Wedig",
+        "Shrina Jasani",
+        "Debasmita Mukherjee",
+        "Hannah Lathrop",
+        "Priya Matreja",
+        "Timothy Pfau",
+        "Liliana D'Alesio",
+        "Abigail Guenther",
+        "Lexie Fenn",
+        "Morgan Kaiser",
+        "Molly A Torok",
+        "Jake McGue",
+        "Gina M Sizemore",
+        "Anne M Noonan",
+        "Mary E Dillhoff",
+        "Bradley W Blaser",
+        "Timothy L Frankel",
+        "Stacey Culp",
+        "Phil A Hart",
+        "Zobeida Cruz-Monserrate",
+        "Thomas A Mace"
+      ],
+      "abstract": "Pancreatic cancer is an aggressive disease with a 5 year survival rate of 13%. This poor survival is attributed, in part, to limited and ineffective treatments for patients with metastatic disease, highlighting a need to identify molecular drivers of pancreatic cancer to target for more effective treatment. CD200 is a glycoprotein that interacts with the receptor CD200R and elicits an immunosuppressive response. Overexpression of CD200 has been associated with differential outcomes, depending on the tumor type. In the context of pancreatic cancer, we have previously reported that CD200 is expressed in the pancreatic tumor microenvironment (TME), and that targeting CD200 in murine tumor models reduces tumor burden. We hypothesized that CD200 is overexpressed on tumor and stromal populations in the pancreatic TME and that circulating levels of soluble CD200 (sCD200) have prognostic value for overall survival. We discovered that CD200 was overexpressed on immune, stromal, and tumor populations in the pancreatic TME. Particularly, single-cell RNA-sequencing indicated that CD200 was upregulated on inflammatory cancer-associated fibroblasts. Cytometry by time of flight analysis of PBMCs indicated that CD200 was overexpressed on innate immune populations, including monocytes, dendritic cells, and monocytic myeloid-derived suppressor cells. High sCD200 levels in plasma correlated with significantly worse overall and progression-free survival. Additionally, sCD200 correlated with the ratio of circulating matrix metalloproteinase (MMP) 3: tissue inhibitor of metalloproteinase (TIMP) 3 and MMP11/TIMP3. This study highlights the importance of CD200 expression in pancreatic cancer and provides the rationale for designing novel therapeutic strategies that target this protein.",
+      "publication_date": "2024",
+      "journal": "Cancer immunology, immunotherapy : CII",
+      "doi": "10.1007/s00262-024-03678-6",
+      "pmid": "38619621",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "The importance of circulating and disseminated tumor cells in pancreatic cancer.",
+      "authors": [
+        "Alina Hasanain",
+        "Barbara Aldana Blanco",
+        "Jun Yu",
+        "Christopher L Wolfgang"
+      ],
+      "abstract": "Pancreatic cancer is a lethal disease in a large part due to the systemic nature at the time of diagnosis. In those patients who undergo a potentially curative resection of pancreatic cancer, the overwhelming majority will have systemic relapse. Circulating tumor cells are an important mediator of the development of metastases. Circulating tumor cells have been identified in patients with clinically localized resectable pancreatic cancer and exist as several phenotypes. Mesenchymal and stem cell-like phenotypes of circulating tumor cells predict early recurrence and worse survival. This review focuses on the current understanding of circulating tumor cells in pancreatic cancer and how this information can be used in developing more effective therapy in the future.",
+      "publication_date": "2019",
+      "journal": "Surgery open science",
+      "doi": "10.1016/j.sopen.2019.08.002",
+      "pmid": "32754693",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic Ductal Adenocarcinoma and Its Variants.",
+      "authors": [
+        "Claudio Luchini",
+        "Paola Capelli",
+        "Aldo Scarpa"
+      ],
+      "abstract": "Pancreatic cancer represents the seventh leading cause of cancer death in the world, responsible for more than 300,000 deaths per year. The most common tumor type among pancreatic cancers is pancreatic ductal adenocarcinoma, an infiltrating neoplasm with glandular differentiation that is derived from pancreatic ductal tree. Here we present and discuss the most important macroscopic, microscopic, and immunohistochemical characteristics of this tumor, highlighting its key diagnostic features. Furthermore, we present the classic features of the most common variants of pancreatic ductal adenocarcinoma. Last, we summarize the prognostic landscape of this highly malignant tumor and its variants.",
+      "publication_date": "2016",
+      "journal": "Surgical pathology clinics",
+      "doi": "10.1016/j.path.2016.05.003",
+      "pmid": "27926359",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Circulating tumor cells in pancreatic cancer patients: methods of detection and clinical implications.",
+      "authors": [
+        "Kjersti Tjensvoll",
+        "Oddmund Nordgård",
+        "Rune Smaaland"
+      ],
+      "abstract": "The poor prognosis of pancreatic cancer patients is associated with the frequent and early dissemination of the disease, as well as late detection due to unspecific and late symptoms from the primary tumor. Pancreatic cancers frequently spread to the liver, lung and skeletal system, suggesting that pancreatic tumor cells must be able to intravasate and travel through the circulation to distant organs. Circulating tumor cells (CTCs) are tumor cells that have acquired the ability to enter the circulatory system; this cell population is ultimately responsible for the development of metastases in distant organs. Clinical studies have revealed that the presence of CTCs in blood is correlated with disease progression for other cancers, such as breast, colorectal and prostate cancer. However, as CTCs are extremely rare, both enrichment and sensitive methods of detection are required for their enumeration. This review highlights various enrichment procedures and methods for the detection of CTCs. Furthermore, we systematically review previously reported studies of the clinical relevance of CTC detection in pancreatic cancer patients. There is evidence that the presence of CTCs also correlates with an unfavorable outcome in pancreatic cancer patients. However, technical/methodological issues may explain why some studies only show a trend toward an association between CTC detection and disease progression. Larger studies, as well as characterization of the CTC population, are required to achieve further insight into the clinical implications of CTC detection in pancreatic cancer patients.",
+      "publication_date": "2014",
+      "journal": "International journal of cancer",
+      "doi": "10.1002/ijc.28134",
+      "pmid": "23447365",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Translational challenges in pancreatic neuroendocrine tumor immunotherapy.",
+      "authors": [
+        "Erika Said Abu Egal",
+        "Damian Jacenik",
+        "Heloisa Prado Soares",
+        "Ellen J Beswick"
+      ],
+      "abstract": "Pancreatic neuroendocrine tumors are rare types of pancreatic cancer formed from islet cells of pancreas. Clinical presentation of pancreatic neuroendocrine tumors depends on both tumor progression and hormone secretion status, which generate several complications in both diagnosis and treatment. Despite numerous strategies, treatment of patients with pancreatic neuroendocrine tumors still needs improvement. It is suggested that immune response modulation may be essential in the regulation of pancreatic neuroendocrine tumor progression and patient's symptomology. Accumulating evidence indicates that immunotherapy seems to be a promising treatment option for patients with pancreatic neuroendocrine tumors. Nevertheless, several challenges in pre-clinical and clinical studies are present. This review provides knowledge about microenvironment of pancreatic neuroendocrine tumors including significance of cytokine and chemokine as well as specific immune cell types. Additionally, in vitro and in vivo models of pancreatic neuroendocrine tumors and translational challenges are highlighted.",
+      "publication_date": "2021",
+      "journal": "Biochimica et biophysica acta. Reviews on cancer",
+      "doi": "10.1016/j.bbcan.2021.188640",
+      "pmid": "34695532",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Targeting the tumor microenvironment in pancreatic ductal adenocarcinoma.",
+      "authors": [
+        "Veethika Pandey",
+        "Peter Storz"
+      ],
+      "abstract": "Introduction: The dismally slow improvement in patient survival over the years for pancreatic cancer patients is mainly due to two factors: the late diagnosis, at which point the disease is spread to distant organs; and the fact that tumor cells are surrounded by a dense, highly immunosuppressive microenvironment. The tumor microenvironment not only shields pancreatic cancer cells from chemotherapy but also leaves it unsusceptible to various immunotherapeutic strategies that have been proven successful in other types of cancer. Areas covered: This review highlights the main components of the pancreatic tumor microenvironment, how they cross-talk with each other to generate stroma and promote tumor growth. Additionally, we discuss the most promising treatment targets in the microenvironment whose modulation can be robustly tested in combination with standard of care chemotherapy. Currently, active clinical trials for pancreatic cancer involving components of the microenvironment are also listed. Expert opinion: Although immunotherapeutic approaches involving checkpoint inhibition are being pursued enthusiastically, there is still more work to be done with several other emerging immune targets that could provide therapeutic benefit.",
+      "publication_date": "2019",
+      "journal": "Expert review of anticancer therapy",
+      "doi": "10.1080/14737140.2019.1622417",
+      "pmid": "31148495",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "The poorly immunogenic tumor microenvironment of pancreatic cancer: the impact of radiation therapy, and strategies targeting resistance.",
+      "authors": [
+        "Robert Hughes",
+        "Adam E Snook",
+        "Adam C Mueller"
+      ],
+      "abstract": "Pancreatic cancer is one of the most lethal cancers, due to its uniquely aggressive behavior and resistance to therapy. The tumor microenvironment of pancreatic cancer is immunosuppressive, and attempts at utilizing immunotherapies have been unsuccessful. Radiation therapy (RT) results in immune activation and antigen presentation in other cancers, but in pancreatic cancer has had limited success in stimulating immune responses. RT activates common pathways of fibrosis and chronic inflammation seen in pancreatic cancer, resulting in immune suppression. Here we describe the pancreatic tumor microenvironment with regard to fibrosis, myeloid and lymphoid cells, and the impact of RT. We also describe strategies of targeting these pathways that have promise to improve outcomes by harnessing the cytotoxic and immune-activating aspects of RT.",
+      "publication_date": "2022",
+      "journal": "Immunotherapy",
+      "doi": "10.2217/imt-2022-0046",
+      "pmid": "36468417",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "A New Fusion Peptide Targeting Pancreatic Cancer and Inhibiting Tumor Growth.",
+      "authors": [
+        "Lei Zheng",
+        "Bo Zhang",
+        "Xiaoman He",
+        "Guodong Cao",
+        "Yongzhou Li",
+        "Kailun Cai",
+        "Bin Yang",
+        "Yulian Wu"
+      ],
+      "abstract": "Pancreatic cancer is a highly malignant tumor of the digestive system. Early pancreatic cancer is often difficult to diagnosis due to its atypical clinical symptoms. Patients with pancreatic cancer have a very poor prognosis because they have lost the opportunity for radical surgical tumor resection and they are less sensitive to the clinically used radiotherapy and chemotherapy.\nIn this study, a peptide targeting pancreatic cancer cells was screened by phage display technology, and its targeting property was evaluated in vitro using PANC1 cells by fluorescence imaging and flow cytometry. Furthermore, the targeting peptide was conjugated to the pro-apoptotic KLAKLAKKLAKLAK (KLA), the fusion peptide and its targeting ability that allowing KLA to specifically enter pancreatic tumor cells in vitro and in vivo was confirmed by fluorescence imaging and in vivo imaging system (IVIS). Its mechanism was determined using flow cytometry, mitochondrial membrane potential evaluation and Western blot. The inhibitory effect on pancreatic tumor growth and toxic effects were evaluated by animal experiment.\nDue to the internalization facilitated by the targeting mechanism of the targeting peptide, KLA specifically entered pancreatic cancer cells, destroyed mitochondria and induced apoptosis. The fusion peptide and its targeting ability that allowing KLA to specifically enter pancreatic tumor cells and exert a significant inhibitory effect on pancreatic tumor growth with reduced toxic effects.\nThis approach possesses potential advantages in the clinical diagnosis and treatment of pancreatic cancer.",
+      "publication_date": "2020",
+      "journal": "OncoTargets and therapy",
+      "doi": "10.2147/OTT.S246969",
+      "pmid": "32884283",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "The role of inflammatory cytokines and tumor associated macrophages (TAMs) in microenvironment of pancreatic cancer.",
+      "authors": [
+        "Saeed Farajzadeh Valilou",
+        "Mahsa Keshavarz-Fathi",
+        "Nicola Silvestris",
+        "Antonella Argentiero",
+        "Nima Rezaei"
+      ],
+      "abstract": "Pancreatic cancer is considered as one of the most lethal types of cancer due to its poor prognosis and lack of effective therapeutic approaches. Although many studies have been done on pancreatic cancer, the current treatment methods did not exhibit successful results. Hence, novel strategies are needed for treatment of pancreatic cancer. The microenvironment of pancreatic cancer contains many factors such as inflammatory cytokines and tumor associated macrophages (TAMs), which influence the tumor's status. These factors can be upregulated and consequently lead to exacerbation of tumor progression. Understanding the role of pro- and anti-inflammatory cytokines and the function of TAMs in the pancreatic cancer microenvironment might lead to development and improvement of novel strategies in the diagnosis and treatment of pancreatic cancer and may result in promising treatments for this type of cancer.",
+      "publication_date": "2018",
+      "journal": "Cytokine & growth factor reviews",
+      "doi": "10.1016/j.cytogfr.2018.01.007",
+      "pmid": "29373197",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic tumor cell secreted CCN1/Cyr61 promotes endothelial cell migration and aberrant neovascularization.",
+      "authors": [
+        "Gargi Maity",
+        "Smita Mehta",
+        "Inamul Haque",
+        "Kakali Dhar",
+        "Sandipto Sarkar",
+        "Sushanta K Banerjee",
+        "Snigdha Banerjee"
+      ],
+      "abstract": "The complex signaling networks between cancer cells and adjacent endothelial cells make it challenging to unravel how cancer cells send extracellular messages to promote aberrant vascularization or tumor angiogenesis. Here, in vitro and in vivo models show that pancreatic cancer cell generated unique microenvironments can underlie endothelial cell migration and tumor angiogenesis. Mechanistically, we find that pancreatic cancer cell secreted CCN1/Cyr61 matricellular protein rewires the microenvironment to promote endothelial cell migration and tumor angiogenesis. This event can be overcome by Sonic Hedgehog (SHh) antibody treatment. Collectively, these studies identify a novel CCN1 signaling program in pancreatic cancer cells which activates SHh through autocrine-paracrine circuits to promote endothelial cell migration and tumor angiogenesis and suggests that CCN1 signaling of pancreatic cancer cells is vital for the regulation of tumor angiogenesis. Thus CCN1 signaling could be an ideal target for tumor vascular disruption in pancreatic cancer.",
+      "publication_date": "2014",
+      "journal": "Scientific reports",
+      "doi": "10.1038/srep04995",
+      "pmid": "24833309",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Dilemma and Challenge of Immunotherapy for Pancreatic Cancer.",
+      "authors": [
+        "Jia Wu",
+        "Jianting Cai"
+      ],
+      "abstract": "Pancreatic cancer is a tumor with a high degree of malignancy, morbidity, and mortality. Immunotherapy is another important treatment for pancreatic cancer in addition to surgery and chemotherapy, but its application in pancreatic cancer is very limited, which is related to the unique biological behavior of pancreatic cancer and the tumor microenvironment. The immunosuppressive microenvironment of pancreatic cancer is highly heterogeneous and presents challenges for immunotherapy. The transformation of tumor immunosuppressive microenvironment contributes to the response to tumor immunotherapy, such that the tumor undergoes functional reprogramming to change from immunologically \"cold\" to immunologically \"hot.\" In this review, we summarized the research and progress in immunotherapy for pancreatic cancer, including immune checkpoint inhibitors, vaccines, adoptive T cell therapy, oncolytic viruses, and immunomodulators, and suggest that individualized, combination, and precise therapy should be the main direction of future immunotherapy in pancreatic cancer.",
+      "publication_date": "2021",
+      "journal": "Digestive diseases and sciences",
+      "doi": "10.1007/s10620-020-06183-9",
+      "pmid": "32140943",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Compartmentalized role of xCT in supporting pancreatic tumor growth, inflammation and mood disturbance in mice.",
+      "authors": [
+        "Olaya Lara",
+        "Pauline Janssen",
+        "Marco Mambretti",
+        "Laura De Pauw",
+        "Gamze Ates",
+        "Liselotte Mackens",
+        "Jolien De Munck",
+        "Jarne Walckiers",
+        "Zhaolong Pan",
+        "Pauline Beckers",
+        "Elisa Espinet",
+        "Hideyo Sato",
+        "Mark De Ridder",
+        "Daniel L Marks",
+        "Kurt Barbé",
+        "Joeri L Aerts",
+        "Emmanuel Hermans",
+        "Ilse Rooman",
+        "Ann Massie"
+      ],
+      "abstract": "xCT (Slc7a11), the specific subunit of the cystine/glutamate antiporter system xc-, is present in the brain and on immune cells, where it is known to modulate behavior and inflammatory responses. In a variety of cancers -including pancreatic ductal adenocarcinoma (PDAC)-, xCT is upregulated by tumor cells to support their growth and spread. Therefore, we studied the impact of xCT deletion in pancreatic tumor cells (Panc02) and/or the host (xCT-/- mice) on tumor burden, inflammation, cachexia and mood disturbances. Deletion of xCT in the tumor strongly reduced tumor growth. Targeting xCT in the host and not the tumor resulted only in a partial reduction of tumor burden, while it did attenuate tumor-related systemic inflammation and prevented an increase in immunosuppressive regulatory T cells. The latter effect could be replicated by specific xCT deletion in immune cells. xCT deletion in the host or the tumor differentially modulated neuroinflammation. When mice were grafted with xCT-deleted tumor cells, hypothalamic inflammation was reduced and, accordingly, food intake improved. Tumor bearing xCT-/- mice showed a trend of reduced hippocampal neuroinflammation with less anxiety- and depressive-like behavior. Taken together, targeting xCT may have beneficial effects on pancreatic cancer-related comorbidities, beyond reducing tumor burden. The search for novel and specific xCT inhibitors is warranted as they may represent a holistic therapy in pancreatic cancer.",
+      "publication_date": "2024",
+      "journal": "Brain, behavior, and immunity",
+      "doi": "10.1016/j.bbi.2024.03.001",
+      "pmid": "38447884",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Loss of Annexin A1 in macrophages restrains efferocytosis and remodels immune microenvironment in pancreatic cancer by activating the cGAS/STING pathway.",
+      "authors": [
+        "Zelin Hou",
+        "Fengchun Lu",
+        "Jiajing Lin",
+        "Yuwei Wu",
+        "Linjin Chen",
+        "Haizong Fang",
+        "Linlin Chen",
+        "Shihan Zhang",
+        "Heguang Huang",
+        "Yu Pan"
+      ],
+      "abstract": "Pancreatic cancer is an incurable malignant disease with extremely poor prognosis and a complex tumor microenvironment. We sought to characterize the role of Annexin A1 (ANXA1) in pancreatic cancer, including its ability to promote efferocytosis and antitumor immune responses.\nThe tumor expression of ANXA1 and cleaved Caspase-3 (c-Casp3) and numbers of tumor-infiltrating CD68+ macrophages in 151 cases of pancreatic cancer were examined by immunohistochemistry and immunofluorescence. The role of ANXA1 in pancreatic cancer was investigated using myeloid-specific ANXA1-knockout mice. The changes in tumor-infiltrating immune cell populations induced by ANXA1 deficiency in macrophages were assessed by single-cell RNA sequencing and flow cytometry.\nANXA1 expression in pancreatic cancer patient samples correlated with the number of CD68+ macrophages. The percentage of ANXA1+ tumor-infiltrating macrophages negatively correlated with c-Casp3 expression and was significantly associated with worse survival. In mice, myeloid-specific ANXA1 deficiency inhibited tumor growth and was accompanied by the accumulation of apoptotic cells in pancreatic tumor tissue caused by inhibition of macrophage efferocytosis, which was dependent on cGAS-STING pathway-induced type I interferon signaling. ANXA1 deficiency significantly remodeled the intratumoral lymphocyte and macrophage compartments in tumor-bearing mice by increasing the number of effector T cells and pro-inflammatory macrophages. Furthermore, combination therapy of ANXA1 knockdown with gemcitabine and anti-programmed cell death protein-1 antibody resulted in synergistic inhibition of pancreatic tumor growth.\nThis research uncovers a novel role of macrophage ANXA1 in pancreatic cancer. ANXA1-mediated regulation of efferocytosis by tumor-associated macrophages promotes antitumor immune response via STING signaling, suggesting potential treatment strategies for pancreatic cancer.",
+      "publication_date": "2024",
+      "journal": "Journal for immunotherapy of cancer",
+      "doi": "10.1136/jitc-2024-009318",
+      "pmid": "39237260",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "SEMA3C Supports Pancreatic Cancer Progression by Regulating the Autophagy Process and Tumor Immune Microenvironment.",
+      "authors": [
+        "Dalin Zhang",
+        "Aaron Lindstrom",
+        "Edward J Kim",
+        "Chang-Il Hwang",
+        "Madison Lee Hall",
+        "Tzu-Yin Lin",
+        "Yuanpei Li"
+      ],
+      "abstract": "To date, driver genes for pancreatic cancer treatment are difficult to pursue therapeutically. Targeting mutated KRAS, the most renowned driver gene in pancreatic cancer, is an active area of study. We discovered a gene named SEMA3C was highly expressed in pancreatic cancer cell lines and patients with a G12D mutation in KRAS. High expression of SEMA3C in patients was significantly associated with the decreased survival of pancreatic cancer patients based on the TCGA database. In pancreatic cancer cells, SEMA3C knockdown or inhibition exhibited growth/colony inhibition and cell cycle arrest. In addition, SEMA3C inhibition sensitized KRAS or MEK1/2 inhibition in pancreatic cancer cells. Overexpression of SEMA3C resulted in the induction of autophagy, whereas depletion of SEMA3C compromised induction of autophagy. SEMA3C modified the PD-L1 expression in tumor and immune cells and is correlated with the M2-like macrophage marker ARG1/CD163 expression, which could reshape the tumor microenvironment. Inhibition of SEMA3C decreased tumor formation in the xenograft model in vivo. Taken together, our data suggest that SEMA3C plays a substantial role in promoting cancer cell survival by regulating the autophagy process and impacting the tumor environment immune response. SEMA3C can be used as a novel target or marker with therapeutic or diagnostic potential in pancreatic cancer especially in tumors harboring the specific KRAS G12D mutation.",
+      "publication_date": "2022",
+      "journal": "Frontiers in oncology",
+      "doi": "10.3389/fonc.2022.890154",
+      "pmid": "35785187",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Tumor microenvironment in pancreatic ductal adenocarcinoma: Implications in immunotherapy.",
+      "authors": [
+        "Caitlyn Smith",
+        "Wei Zheng",
+        "Jixin Dong",
+        "Yaohong Wang",
+        "Jinping Lai",
+        "Xiuli Liu",
+        "Feng Yin"
+      ],
+      "abstract": "Pancreatic ductal adenocarcinoma is one of the most aggressive and lethal cancers. Surgical resection is the only curable treatment option, but it is available for only a small fraction of patients at the time of diagnosis. With current therapeutic regimens, the average 5-year survival rate is less than 10% in pancreatic cancer patients. Immunotherapy has emerged as one of the most promising treatment options for multiple solid tumors of advanced stage. However, its clinical efficacy is suboptimal in most clinical trials on pancreatic cancer. Current studies have suggested that the tumor microenvironment is likely the underlying barrier affecting immunotherapy drug efficacy in pancreatic cancer. In this review, we discuss the role of the tumor microenvironment in pancreatic cancer and the latest advances in immunotherapy on pancreatic cancer.",
+      "publication_date": "2022",
+      "journal": "World journal of gastroenterology",
+      "doi": "10.3748/wjg.v28.i27.3297",
+      "pmid": "36158269",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "The Interplay Between Inflammation and Stromal Components in Pancreatic Cancer.",
+      "authors": [
+        "Ying Li",
+        "Jing Wang",
+        "Haiyan Wang",
+        "Shaoqiang Zhang",
+        "Yingxin Wei",
+        "Shanglong Liu"
+      ],
+      "abstract": "Inflammation involves interactions between various immune cells, inflammatory cells, chemokines and cytokines in pancreatic cancer. Cancer cells as well as surrounding stromal and inflammatory cells establish an inflammatory tumor microenvironment (TME). Inflammation is closely associated with immunity. Meanwhile, immune cells are involved in both inflammation and immune response. Tumor-promoting inflammation and tumor-suppressive immunity are two main characteristics of the tumor microenvironment in pancreatic cancer. Yet, the mechanism of inflammation and immune response in pancreatic cancer development is still unclear due to the dual role of some cytokines and the complicated crosstalk between tumor and stromal components in TME. In this review, we outline the principal cytokines and stromal cells in the pancreatic TME that are involved in the tumor-promoting and immunosuppressive effects of inflammation, and discuss the interaction between inflammation and stromal components in pancreatic cancer progression. Moreover, the clinical approaches based on targeting TME in pancreatic cancer are also summarized. Defining the mechanisms of interplay between inflammation and stromal components will be essential for further development of anti-cancer therapies.",
+      "publication_date": "2022",
+      "journal": "Frontiers in immunology",
+      "doi": "10.3389/fimmu.2022.850093",
+      "pmid": "35493517",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Reshaping the Tumor Stroma for Treatment of Pancreatic Cancer.",
+      "authors": [
+        "Claire Vennin",
+        "Kendelle J Murphy",
+        "Jennifer P Morton",
+        "Thomas R Cox",
+        "Marina Pajic",
+        "Paul Timpson"
+      ],
+      "abstract": "Pancreatic cancer is accompanied by a fibrotic reaction that alters interactions between tumor cells and the stroma to promote tumor progression. Consequently, strategies to target the tumor stroma might be used to treat patients with pancreatic cancer. We review recently developed approaches for reshaping the pancreatic tumor stroma and discuss how these might improve patient outcomes. We also describe relationships between the pancreatic tumor extracellular matrix, the vasculature, the immune system, and metabolism, and discuss the implications for the development of stromal compartment-specific therapies.",
+      "publication_date": "2018",
+      "journal": "Gastroenterology",
+      "doi": "10.1053/j.gastro.2017.11.280",
+      "pmid": "29287624",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Redefining pancreatic cancer management with tumor-agnostic precision medicine.",
+      "authors": [
+        "Neha K Reddy",
+        "Vivek Subbiah"
+      ],
+      "abstract": "Precision oncology and tumor-agnostic drug development provide hope for enhancing outcomes among patients with pancreatic cancer. Tumor-agnostic therapies have emerged across various tumor types, driven by insights into shared biomarkers. In the case of pancreatic cancer, the prevalence of the KRAS gene mutation is noteworthy. However, there exist other actionable alterations, such as BRCA1/2 mutations and fusion genes (BRAF, FGFR2, RET, NTRK, NRG1, and ALK), which present potential targets for therapy. Notably, tumor-agnostic drugs have demonstrated efficacy in specific subsets of pancreatic cancer patients who harbor these genetic alterations. Despite the rarity of NTRK fusions in pancreatic cancer, larotrectinib and entrectinib have exhibited effectiveness in NTRK fusion-positive pancreatic cancers. Additionally, repotrectinib, a next-generation NTRK inhibitor, has shown promising activity in NTRK positive pancreatic cancer patients who have developed acquired resistance to previous NTRK inhibitors. Immune checkpoint inhibitors, such as pembrolizumab and dostarlimab, have proven to be effective in dMMR/MSI-H pancreatic cancers. Moreover, targeted therapies for BRAF V600, RET fusions, and HER2/neu overexpression have displayed promising results in specific subsets of pancreatic cancer patients. Emerging targets like NRG fusions, FGFR2 fusions, TP53 mutations, and KRAS G12C mutations present potential avenues for targeted therapy. Tumor-agnostic therapies have the potential to revolutionize pancreatic cancer treatment by focusing on specific genetic alterations. It is crucial to continue implementing comprehensive screening strategies that encompass the ability to detect all these tumor-agnostic biomarkers. This will be essential in identifying pancreatic cancer patients who may benefit from these therapies.",
+      "publication_date": "2024",
+      "journal": "Carcinogenesis",
+      "doi": "10.1093/carcin/bgae066",
+      "pmid": "39514550",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Triptolide exhibits dual anti-tumor effects through inhibiting autophagy and extracellular matrix activation in pancreatic cancer.",
+      "authors": [
+        "Jianxiang Gu",
+        "Zhao Shi",
+        "Siqi Zhou",
+        "Quan Zhou",
+        "Shuang Nie",
+        "Hongzhen Li",
+        "Shanshan Shen",
+        "Xiaoping Zou"
+      ],
+      "abstract": "The tumor microenvironment in pancreatic cancer, characterized by abundant desmoplastic stroma, has been implicated in the failure of chemotherapy. Therefore, developing therapeutic strategies targeting tumor and stromal cells is essential. Triptolide, a natural compound derived from the plant Tripterygium wilfordii, has shown antitumor activity in various cancers, including pancreatic cancer. However, its effects on pancreatic cancer cells and the microenvironment remain unclear. This study aimed to explore the effect of triptolide on tumor cells and the tumor microenvironment in pancreatic cancer.\nCell Counting Kit-8, colony formation, apoptosis, and cell cycle assays were performed to determine the effect of triptolide on tumor cells. Additionally, co-culture assays were performed to explore the effects of the compound on cancer-associated fibroblasts (CAFs) in vitro. Orthotopic xenograft and subcutaneous tumor models were used to explore the antitumor and antistromal activation effects of triptolide in vivo. RNA sequencing was performed to identify the pathways involved in these processes in pancreatic cancer cells.\nTriptolide inhibited the proliferation of pancreatic cancer cells and attenuated stromal activation in vitro and in vivo. Furthermore, it suppressed autophagy and induced apoptosis in pancreatic cancer cells by inhibiting the secretion of CXCL1. Extracellular matrix formation in CAFs was disrupted by suppressing the paracrine secretion of TGF-β from tumor cells.\nThese findings indicate that triptolide plays a dual antitumor role against tumor cells and CAFs, thus providing new insights into treating pancreatic cancer in the future.",
+      "publication_date": "2024",
+      "journal": "Journal of cancer research and therapeutics",
+      "doi": "10.4103/jcrt.jcrt_186_24",
+      "pmid": "39792414",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Role of the Tumor Microenvironment in Regulating Pancreatic Cancer Therapy Resistance.",
+      "authors": [
+        "Daiyong Deng",
+        "Riya Patel",
+        "Cheng-Yao Chiang",
+        "Pingping Hou"
+      ],
+      "abstract": "Pancreatic cancer has a notoriously poor prognosis, exhibits persistent drug resistance, and lacks a cure. Unique features of the pancreatic tumor microenvironment exacerbate tumorigenesis, metastasis, and therapy resistance. Recent studies emphasize the importance of exploiting cells in the tumor microenvironment to thwart cancers. In this review, we summarize the hallmarks of the multifaceted pancreatic tumor microenvironment, notably pancreatic stellate cells, tumor-associated fibroblasts, macrophages, and neutrophils, in the regulation of chemo-, radio-, immuno-, and targeted therapy resistance in pancreatic cancer. The molecular insight will facilitate the development of novel therapeutics against pancreatic cancer.",
+      "publication_date": "2022",
+      "journal": "Cells",
+      "doi": "10.3390/cells11192952",
+      "pmid": "36230914",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic Schwannoma: A Rare Pancreatic Tumor.",
+      "authors": [
+        "Kosuke Iwano",
+        "Akira Kurita",
+        "Shunjiro Azuma",
+        "Shujiro Yazumi"
+      ],
+      "abstract": "",
+      "publication_date": "2020",
+      "journal": "Internal medicine (Tokyo, Japan)",
+      "doi": "10.2169/internalmedicine.3663-19",
+      "pmid": "31611531",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Simvastatin Attenuated Tumor Growth in Different Pancreatic Tumor Animal Models.",
+      "authors": [
+        "Chao-Yi Chen",
+        "Yi-Feng Yang",
+        "Paul C Wang",
+        "Liang Shan",
+        "Stephen Lin",
+        "Po-Jung Chen",
+        "Yi-Jung Chen",
+        "Han-Sun Chiang",
+        "Jaw-Town Lin",
+        "Chi-Feng Hung",
+        "Yao-Jen Liang"
+      ],
+      "abstract": "Newly diagnosed pancreatic cancer increases year by year, while the prognosis of pancreatic cancer has not been very good. Statin drugs were found to have protective effects against a variety of cancers, but their association with pancreatic cancer remains to be clarified. This study used different pancreatic cancer cell lines and in different animal models to confirm the relationship between simvastatin and pancreatic cancer. Flow cytometry and luciferase-based bioluminescent images were used to investigate the cell cycle and tumor growth changes under simvastatin treatment. Simvastatin decreased the MIA PaCa-2 cells, PANC-1 cells, and BxPC-3 cell viability significantly and may arrest the cell cycle in the G0 phase. During in vivo study, subcutaneously implanted simvastatin pre-treated pancreatic cancer cells and intraperitoneally treated simvastatin continuously demonstrated a slower tumor growth rate and decreased the tumor/body weight ratio significantly. In intravenous implant models, implanted simvastatin-pre-treated BxPC-3 cells and cells treated along with simvastatin significantly decreased the tumor growth curve. Implanting the simvastatin-pre-treated pancreatic cells in the subcutaneous model showed better growth inhibition than the intravenous model. These results suggest simvastatin treatment may relate to different signaling pathways in local growth and metastasis. Pancreatic cancer cells presented different growth patterns in different animal-induced models, which could be important for clinical reference when it comes to the relationship of long-term statin use and pancreatic cancer.",
+      "publication_date": "2022",
+      "journal": "Pharmaceuticals (Basel, Switzerland)",
+      "doi": "10.3390/ph15111408",
+      "pmid": "36422538",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Genetics of Pancreatic Neoplasms and Role of Screening.",
+      "authors": [
+        "Venkata S Katabathina",
+        "Omid Y Rikhtehgar",
+        "Anil K Dasyam",
+        "Rohan Manickam",
+        "Srinivasa R Prasad"
+      ],
+      "abstract": "There is a wide spectrum of pancreatic neoplasms with characteristic genetic abnormalities, tumor pathways, and histopathology that primarily determine tumor biology, treatment response, and prognosis. Although most pancreatic tumors are sporadic, 10% of neoplasms occur in the setting of distinct hereditary syndromes. Detailed studies of these rare syndromes have allowed researchers to identify a myriad of specific genetic signatures of pancreatic tumors. A better understanding of tumor genomics may have significant clinical implications in the diagnosis and management of patients with pancreatic tumors. Evolving knowledge has paved the way to screening paradigms and protocols in individuals at higher risk of developing pancreatic tumors.",
+      "publication_date": "2018",
+      "journal": "Magnetic resonance imaging clinics of North America",
+      "doi": "10.1016/j.mric.2018.03.005",
+      "pmid": "30376976",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Pancreatic Stellate Cells: The Key Orchestrator of The Pancreatic Tumor Microenvironment.",
+      "authors": [
+        "Divya Thomas",
+        "Prakash Radhakrishnan"
+      ],
+      "abstract": "Pancreatic cancer is one of the most challenging adenocarcinomas due to its hostile molecular behavior and complex tumor microenvironment. It has been recently postulated that pancreatic stellate cells (PSCs), the resident lipid-storing cells of the pancreas, are important components of the tumor microenvironment as they can transdifferentiate into highly proliferative myofibroblasts in the context of tissue injury. Targeting tumor-stromal crosstalk in the tumor microenvironment has emerged as a promising therapeutic strategy against pancreatic cancer progression and metastasis. This chapter brings a broad view on the biological and pathological role of PSCs in the pancreas, activated stellate cells in the onset of tissue fibrosis, and tumor progression with particular emphasis on the bidirectional interactions between tumor cells and PSCs. Further, potential therapeutic regimens targeting activated PSCs in the pre-clinical and clinical trials are discussed.",
+      "publication_date": "2020",
+      "journal": "Advances in experimental medicine and biology",
+      "doi": "10.1007/978-3-030-37184-5_5",
+      "pmid": "32040855",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "MiR-132 promotes the proliferation, invasion and migration of human pancreatic carcinoma by inhibition of the tumor suppressor gene PTEN.",
+      "authors": [
+        "Hui Zhang",
+        "Aixiang Liu",
+        "Xielin Feng",
+        "Lang Tian",
+        "Wentao Bo",
+        "Haiqing Wang",
+        "Yong Hu"
+      ],
+      "abstract": "MicroRNA (miRNAs) emerges as key oncogene or tumor suppressor in a variety of cancers including pancreatic carcinoma. In this study, we detected the role of miR-132 in development and progression of pancreatic cancer and the underlying mechanism. First, the expression of miR-132 in pancreatic carcinoma and adjacent non-cancerous tissues were detected by qRT-PCR. Then, the role of miR-132 in biological function of pancreatic carcinoma cells was investigated. Our results identified that miR-132 was generally upregulated in pancreatic carcinoma, and phosphatase and tensin homolog (PTEN) was generally downregulated. miR-132 and PTEN were associated with advanced tumor size, lymph node metastasis and Tumor-Nodes-Metastases (TNM) stage of pancreatic carcinoma. Downregulation of miR-132 inhibited proliferation, migration and invasion of pancreatic carcinoma cells. In contrast, overexpression of miR-132 promoted proliferation, migration and invasion of pancreatic carcinoma cells. The luciferase reporter system demonstrated PTEN is a direct target of miR-132. Overexpression of PTEN abrogated the induction of miR-132 on proliferation, migration and invasion of pancreatic carcinoma cells. Taken together, miR-132 promotes the proliferation, invasion and migration of human pancreatic cancer by inhibition of PTEN, and could be a tumor oncogene in development and progression of pancreatic carcinoma, and might be a candidate prognostic biomarker and a promising target for new treatment of human pancreatic cancer.",
+      "publication_date": "2019",
+      "journal": "Progress in biophysics and molecular biology",
+      "doi": "10.1016/j.pbiomolbio.2017.09.019",
+      "pmid": "28941804",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "18F-FDG PET/CT and 68Ga-DOTATOC PET/CT in Diffuse Pancreatic Neuroendocrine Tumor.",
+      "authors": [
+        "Xia Ji",
+        "Aisheng Dong",
+        "Qi He",
+        "Hui Dong",
+        "Changjing Zuo"
+      ],
+      "abstract": "We present 2 cases of pancreatic neuroendocrine tumor with diffuse involvement of the entire pancreas. One case with G2 pancreatic neuroendocrine tumor showed nearly normal pancreatic shape and signal intensity on MRI, normal pancreatic FDG uptake, and diffuse pancreatic Ga-DOTATOC uptake. The other case with G3 pancreatic neuroendocrine tumor showed diffusely enlarged pancreas with abnormal MR signal intensity and increased FDG uptake. These 2 cases indicate that neuroendocrine tumor should be included in the differential diagnosis of diffuse pancreatic diseases. Somatostatin receptor imaging may be helpful for the diagnosis of diffuse pancreatic neuroendocrine tumor in equivocal cases.",
+      "publication_date": "2020",
+      "journal": "Clinical nuclear medicine",
+      "doi": "10.1097/RLU.0000000000002962",
+      "pmid": "32049733",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Comparing clinical and genomic features based on the tumor location in patients with resected pancreatic cancer.",
+      "authors": [
+        "Won-Gun Yun",
+        "Daeun Kim",
+        "Mirang Lee",
+        "Youngmin Han",
+        "Yoon Soo Chae",
+        "Hye-Sol Jung",
+        "Young Jae Cho",
+        "Wooil Kwon",
+        "Joon Seong Park",
+        "Daechan Park",
+        "Jin-Young Jang"
+      ],
+      "abstract": "Pancreatic cancer is anatomically divided into pancreatic head and body/tail cancers, and some studies have reported differences in prognosis. However, whether this discrepancy is induced from the difference of tumor biology is hotly debated. Therefore, we aimed to evaluate the differences in clinical outcomes and tumor biology depending on the tumor location.\nIn this retrospective cohort study, we identified 800 patients with pancreatic ductal adenocarcinoma who had undergone upfront curative-intent surgery. Cox regression analysis was performed to explore the prognostic impact of the tumor location. Among them, 153 patients with sufficient tumor tissue and blood samples who provided informed consent for next-generation sequencing were selected as the cohort for genomic analysis.\nOut of the 800 patients, 500 (62.5%) had pancreatic head cancer, and 300 (37.5%) had body/tail cancer. Tumor location in the body/tail of the pancreas was not identified as a significant predictor of survival outcomes compared to that in the head in multivariate analysis (hazard ratio, 0.94; 95% confidence interval, 0.77-1.14; P = 0.511). Additionally, in the genomic analyses of 153 patients, there were no significant differences in mutational landscapes, distribution of subtypes based on transcriptomic profiling, and estimated infiltration levels of various immune cells between pancreatic head and body/tail cancers.\nWe could not find differences in prognosis and tumor biology depending on tumor location in pancreatic ductal adenocarcinoma. Discrepancies in prognosis may represent a combination of lead time, selection bias, and clinical differences, including the surgical burden between tumor sites.",
+      "publication_date": "2024",
+      "journal": "BMC cancer",
+      "doi": "10.1186/s12885-024-12795-5",
+      "pmid": "39187784",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Strategies in Developing Immunotherapy for Pancreatic Cancer: Recognizing and Correcting Multiple Immune \"Defects\" in the Tumor Microenvironment.",
+      "authors": [
+        "Sireesha Upadhrasta",
+        "Lei Zheng"
+      ],
+      "abstract": "With the advent of cancer immunotherapies, significant advances have been made in the treatment of many tumor types including melanoma, lung cancer, squamous cell carcinoma of the head and neck, renal cell carcinoma, bladder cancer, etc. However, similar success has not been observed with the treatment of pancreatic cancer and all other immunogenic \"cold\" tumors. This prompts the need for a better understanding of the complexity of the cold tumor microenvironment (TME) of pancreatic cancer and what are truly the \"defects\" in the TME making the cancer unresponsive to immune checkpoint inhibitors. Here we discuss four major immune defects that can be recognized in pancreatic cancer, including lack of high-quality effector intratumoral T cells, heterogeneous dense stroma as a barrier to effector immune cells infiltrating into the tumor, immunosuppressive tumor microenvironment, and failure of the T cells to accomplish tumor elimination. We also discuss potential strategies for pancreatic cancer treatment that work by correcting these immune defects.",
+      "publication_date": "2019",
+      "journal": "Journal of clinical medicine",
+      "doi": "10.3390/jcm8091472",
+      "pmid": "31527414",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Spatial transcriptomics in pancreatic cancer: Advances, prospects and challenges.",
+      "authors": [
+        "Yunlong Li",
+        "Yongxing Du",
+        "Rui Li",
+        "Wenhui Zhong",
+        "Xuanxuan Zou",
+        "Liji Li",
+        "Lin Xu",
+        "Liang Wu",
+        "Xu Che"
+      ],
+      "abstract": "Pancreatic cancer remains one of the deadliest malignancies with an overall 5-year survival rate of 13 %. This dismal fact can be partly attributed to currently limited understanding of tumor heterogeneity and immune microenvironment. Traditional bulk-sequencing techniques overlook the diversity of tumor cells, while single-cell sequencing disorganizes the position localizing of cells in tumor microenvironment. The advent of spatial transcriptomics (ST) presents a novel solution by integrating location and whole transcript expression information. This technology allows for detailed observation of spatio-temporal changes across various cell subtypes within the pancreatic tumor microenvironment, providing insights into their potential functions. This review offers an overview of recent studies implementing ST in pancreatic cancer research, highlighting its instrumental role in investigating the heterogeneity and functions of tumor cells, stromal cells, and immune cells. On the basis, we also prospected and summarized the clinical application scenarios, technical limitations and challenges of ST technology in pancreatic cancer.",
+      "publication_date": "2024",
+      "journal": "Critical reviews in oncology/hematology",
+      "doi": "10.1016/j.critrevonc.2024.104430",
+      "pmid": "38942220",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "STING agonist inflames the pancreatic cancer immune microenvironment and reduces tumor burden in mouse models.",
+      "authors": [
+        "Weiqing Jing",
+        "Donna McAllister",
+        "Emily P Vonderhaar",
+        "Katie Palen",
+        "Matthew J Riese",
+        "Jill Gershan",
+        "Bryon D Johnson",
+        "Michael B Dwinell"
+      ],
+      "abstract": "Pancreatic cancer is characterized by an immune suppressive stromal reaction that creates a barrier to therapy. A murine transgenic pancreatic cancer cell line that recapitulates human disease was used to test whether a STimulator of Interferon Genes (STING) agonist could reignite immunologically inert pancreatic tumors. STING agonist treatment potently changed the tumor architecture, altered the immune profile, and increased the survival of tumor-bearing mice. Notably, STING agonist increased numbers and activity of cytotoxic T cells within tumors and decreased levels of suppressive regulatory T cells. Further, STING agonist treatment upregulated costimulatory molecule expression on cross-presenting dendritic cells and reprogrammed immune-suppressive macrophages into immune-activating subtypes. STING agonist promoted the coordinated and differential cytokine production by dendritic cells, macrophages, and pancreatic cancer cells. Cumulatively, these data demonstrate that pancreatic cancer progression is potently inhibited by STING agonist, which reignited immunologically cold pancreatic tumors to promote trafficking and activation of tumor-killing T cells.",
+      "publication_date": "2019",
+      "journal": "Journal for immunotherapy of cancer",
+      "doi": "10.1186/s40425-019-0573-5",
+      "pmid": "31036082",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Quantitative intravital imaging for real-time monitoring of pancreatic tumor cell hypoxia and stroma in an orthotopic mouse model.",
+      "authors": [
+        "Timothy Samuel",
+        "Sara Rapic",
+        "Cristiana O'Brien",
+        "Michael Edson",
+        "Yuan Zhong",
+        "Ralph S DaCosta"
+      ],
+      "abstract": "Pancreatic cancer is a lethal disease with few successful treatment options. Recent evidence demonstrates that tumor hypoxia promotes pancreatic tumor invasion, metastasis, and therapy resistance. However, little is known about the complex relationship between hypoxia and the pancreatic tumor microenvironment (TME). In this study, we developed a novel intravital fluorescence microscopy platform with an orthotopic mouse model of pancreatic cancer to study tumor cell hypoxia within the TME in vivo, at cellular resolution, over time. Using a fluorescent BxPC3-DsRed tumor cell line with a hypoxia-response element (HRE)/green fluorescent protein (GFP) reporter, we showed that HRE/GFP is a reliable biomarker of pancreatic tumor hypoxia, responding dynamically and reversibly to changing oxygen concentrations within the TME. We also characterized the spatial relationships between tumor hypoxia, microvasculature, and tumor-associated collagen structures using in vivo second harmonic generation microscopy. This quantitative multimodal imaging platform enables the unprecedented study of hypoxia within the pancreatic TME in vivo.",
+      "publication_date": "2023",
+      "journal": "Science advances",
+      "doi": "10.1126/sciadv.ade8672",
+      "pmid": "37285434",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Clinical Strategies Targeting the Tumor Microenvironment of Pancreatic Ductal Adenocarcinoma.",
+      "authors": [
+        "Nebojsa Skorupan",
+        "Mayrel Palestino Dominguez",
+        "Samuel L Ricci",
+        "Christine Alewine"
+      ],
+      "abstract": "Pancreatic cancer has a complex tumor microenvironment which engages in extensive crosstalk between cancer cells, cancer-associated fibroblasts, and immune cells. Many of these interactions contribute to tumor resistance to anti-cancer therapies. Here, new therapeutic strategies designed to modulate the cancer-associated fibroblast and immune compartments of pancreatic ductal adenocarcinomas are described and clinical trials of novel therapeutics are discussed. Continued advances in our understanding of the pancreatic cancer tumor microenvironment are generating stromal and immune-modulating therapeutics that may improve patient responses to anti-tumor treatment.",
+      "publication_date": "2022",
+      "journal": "Cancers",
+      "doi": "10.3390/cancers14174209",
+      "pmid": "36077755",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Nanomedicine Strategies to Enhance Tumor Drug Penetration in Pancreatic Cancer.",
+      "authors": [
+        "Tao Lu",
+        "Jai Prakash"
+      ],
+      "abstract": "Pancreatic cancer is one of the most malignant tumors with one of the worst survival rates due to its insidious onset and resistance to therapies. Most therapeutics show a desired anticancer effect in vitro; however, very poor efficacy in vivo because of the limited drug delivery and penetration into pancreatic tumors attributed to the abundance of the tumor stroma, ie, the fibrotic tumor microenvironment surrounding the cancer cells. For a better understanding of the challenges posed by the pancreatic tumor stroma, we outline the key features of the tumor microenvironment. Then we highlight major strategies used to tackle the challenges to improve drug penetration into the tumor and achieve enhanced efficacy (pre)clinically. Furthermore, we describe nanomedicine strategies to modulate the tumor stroma, degrade the extracellular matrix, and co-deliver multi-functional drugs, to improve the chemotherapeutics delivery and penetration into pancreatic tumors.",
+      "publication_date": "2021",
+      "journal": "International journal of nanomedicine",
+      "doi": "10.2147/IJN.S279192",
+      "pmid": "34552327",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "SMS2 siRNA inhibits pancreatic tumor growth by tumor microenvironment modulation.",
+      "authors": [
+        "Xin Jiang",
+        "Ziqing Yuan",
+        "Tingbo Ding",
+        "Ker Yu",
+        "Jibin Dong"
+      ],
+      "abstract": "The massive infiltration of suppressor immune cells within the tumor microenvironment (TME) of pancreatic ductal adenocarcinoma (PDAC) is a major cause of treatment resistance. Reducing this infiltration may represent a potentially effective therapeutic strategy. Sphingomyelin synthase 2 (SMS2) is a crucial enzyme for sphingomyelin synthesis, contributing significantly to the integrity and function of the plasma membrane. In this study, we developed a self-assembling SMS2 siRNA gene expression plasmid for in vivo delivery. The SMS2 siRNA specifically inhibits SMS2 expression while preserving the expression and activity of SMS1. Administration of the self-assembling SMS2 siRNA suppresses tumor growth in a murine model of Panc02 pancreatic carcinoma, modulates the polarization of tumor-associated macrophages (TAMs), and reduces the infiltration of tumor-associated neutrophils (TANs) by regulating the NF-κB/CXCL5 pathway. Consequently, utilizing SMS2 siRNA to improve the local immunosuppressive microenvironment holds promise for pancreatic cancer therapy.",
+      "publication_date": "2024",
+      "journal": "International immunopharmacology",
+      "doi": "10.1016/j.intimp.2024.113111",
+      "pmid": "39255679",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "FABP4-tastic Pancreatic Stellate Cells Coddle KITL to Uphold Inherent Microenvironmental Tumor Suppression.",
+      "authors": [
+        "Aleksandr Dolskii",
+        "Edna Cukierman"
+      ],
+      "abstract": "Oñate and colleagues demonstrate that KITL expression in pancreatic stellate cells is crucial for maintaining the inherent tumor-suppressive function of the pancreatic microenvironment, and its loss enables pancreatic cancer development. This pivotal discovery not only reinforces the century-old hypothesis of natural microenvironmental tumor suppression but also highlights a promising therapeutic avenue whereby restoring KITL expression could reestablish the tumor-suppressive functions of pancreas-resident fibroblastic cells. See related article by Oñate et al., p. 913.",
+      "publication_date": "2025",
+      "journal": "Cancer discovery",
+      "doi": "10.1158/2159-8290.CD-25-0212",
+      "pmid": "40304501",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Identification of a novel IL-5 signaling pathway in chronic pancreatitis and crosstalk with pancreatic tumor cells.",
+      "authors": [
+        "Sarah B Gitto",
+        "Jordan M Beardsley",
+        "Sai Preethi Nakkina",
+        "Jeremiah L Oyer",
+        "Kathryn A Cline",
+        "Sally A Litherland",
+        "Alicja J Copik",
+        "Amr S Khaled",
+        "Na'im Fanaian",
+        "J Pablo Arnoletti",
+        "Deborah A Altomare"
+      ],
+      "abstract": "While inflammation is associated with pancreatic cancer, the underlying mechanisms leading to cancer initiation are still being delineated. Eosinophils may promote or inhibit tumor growth, although the specific role in pancreatic cancer has yet to be determined. Eosinophil-supporting cytokine interleukin-5 and receptor are likely to have a role, but the significance in the pancreatic cancer microenvironment is unknown.\nGenetically engineered Akt1Myr/KRasG12D and KRasG12D mice were used to model changes induced by chronic inflammation. Tissue samples were collected to analyze the tumor microenvironment and infiltration of immune cells, whereas serum was collected to analyze cytokine and amylase activity in the inflammatory model. The expression of IL-5R and the effects of IL-5 were analyzed in human and murine tumor cells.\nCompound Akt1Myr/KRasG12D mice, compared to single KRasG12D or Akt1Myr mice, exhibited increased tissue damage after repeat inductions of inflammation, and had accelerated tumor development and metastasis. M2 macrophages and newly identified eosinophils co-localized with fibrotic regions rather than infiltrating into tumors, consistent with immune cell privilege. The majority of eosinophils found in the pancreas of Akt1Myr/KRasG12D mice with chronic inflammation lacked the cytotoxic NKG2D marker. IL-5 expression was upregulated in pancreatic cells in response to inflammation, and then diminished in advanced lesions. Although not previously described in pancreatic tumors, IL-5Rα was increased during mouse pancreatic tumor progression and expressed in human pancreatic ductal adenocarcinomas (7 of 7 by immunohistochemistry). IL-5 stimulated tumor cell migration and activation through STAT5 signaling, thereby suggesting an unreported tumor-promoting role for IL-5Rα in pancreatic cancer.\nChronic inflammation induces increased pancreatic cancer progression and immune cells such as eosinophils are attracted to areas of fibrosis. Results suggest that IL-5 in the pancreatic compartment stimulates increased IL-5Rα on ductal tumor cells to increase pancreatic tumor motility. Collectively, IL-5/IL-5Rα signaling in the mouse and human pancreatic tumors microenvironment is a novel mechanism to facilitate tumor progression. Additional file 1: Video Abstract.",
+      "publication_date": "2020",
+      "journal": "Cell communication and signaling : CCS",
+      "doi": "10.1186/s12964-020-00594-x",
+      "pmid": "32552827",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    },
+    {
+      "title": "Targeting tumor-associated macrophages to combat pancreatic cancer.",
+      "authors": [
+        "Ran Cui",
+        "Wen Yue",
+        "Edmund C Lattime",
+        "Mark N Stein",
+        "Qing Xu",
+        "Xiang-Lin Tan"
+      ],
+      "abstract": "The tumor microenvironment is replete with cells that evolve with and provide support to tumor cells during the transition to malignancy. The hijacking of the immune system in the pancreatic tumor microenvironment is suggested to contribute to the failure to date to produce significant improvements in pancreatic cancer survival by various chemotherapeutics. Regulatory T cells, myeloid derived suppressor cells, and fibroblasts, all of which constitute a complex ecology microenvironment, can suppress CD8+ T cells and NK cells, thus inhibiting effector immune responses. Tumor-associated macrophages (TAM) are versatile immune cells that can express different functional programs in response to stimuli in tumor microenvironment at different stages of pancreatic cancer development. TAM have been implicated in suppression of anti-tumorigenic immune responses, promotion of cancer cell proliferation, stimulation of tumor angiogenesis and extracellular matrix breakdown, and subsequent enhancement of tumor invasion and metastasis. Many emerging agents that have demonstrated efficacy in combating other types of tumors via modulation of macrophages in tumor microenvironments are, however, only marginally studied for pancreatic cancer prevention and treatment. A better understanding of the paradoxical roles of TAM in pancreatic cancer may pave the way to novel preventive and therapeutic approaches. Here we give an overview of the recruitment and differentiation of macrophages, TAM and pancreatic cancer progression and prognosis, as well as the potential preventive and therapeutic targets that interact with TAM for pancreatic cancer prevention and treatment.",
+      "publication_date": "2016",
+      "journal": "Oncotarget",
+      "doi": "10.18632/oncotarget.9383",
+      "pmid": "27191744",
+      "semantic_scholar_id": null,
+      "url": null,
+      "citation_count": null,
+      "source": "PubMed"
+    }
+  ],
+  "semantic_scholar": [],
+  "pubmed_status": "success",
+  "semantic_scholar_status": "error",
+  "pubmed_error": null,
+  "semantic_scholar_error": "HTTP Error 429: ",
+  "download_stats": {
+    "enabled": true,
+    "attempted": 50,
+    "succeeded": 39,
+    "failed": 11,
+    "success_rate": 78.0,
+    "buckets": {
+      "success_europe_pmc": 39,
+      "success_ncbi_pmc": 0,
+      "no_pmid": 0,
+      "no_pmcid": 0,
+      "browser_failed": 11,
+      "exception": 0
+    },
+    "failures": [
+      {
+        "reason": "browser_failed",
+        "pmid": "34297917",
+        "pmcid": "PMC8443274",
+        "title": "Single-cell analysis defines a pancreatic fibroblast lineage that supports an...",
+        "doi": "10.1016/j.ccell.2021.06.017"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "39986371",
+        "pmcid": "PMC12562075",
+        "title": "SRSF12 deficiency enhances tumor innervation and accelerates pancreatic tumor...",
+        "doi": "10.1016/j.canlet.2025.217563"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "38619621",
+        "pmcid": "PMC11018596",
+        "title": "CD200 is overexpressed in the pancreatic tumor microenvironment and predictiv...",
+        "doi": "10.1007/s00262-024-03678-6"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "31769963",
+        "pmcid": "PMC7372733",
+        "title": "Development of a Tumor-Responsive Nanopolyplex Targeting Pancreatic Cancer Ce...",
+        "doi": "10.1021/acsami.9b15116"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "31148495",
+        "pmcid": "PMC6548630",
+        "title": "Targeting the tumor microenvironment in pancreatic ductal adenocarcinoma.",
+        "doi": "10.1080/14737140.2019.1622417"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "36468417",
+        "pmcid": "PMC13006353",
+        "title": "The poorly immunogenic tumor microenvironment of pancreatic cancer: the impac...",
+        "doi": "10.2217/imt-2022-0046"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "32884283",
+        "pmcid": "PMC7434629",
+        "title": "A New Fusion Peptide Targeting Pancreatic Cancer and Inhibiting Tumor Growth.",
+        "doi": "10.2147/OTT.S246969"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "34695532",
+        "pmcid": "PMC10695297",
+        "title": "Translational challenges in pancreatic neuroendocrine tumor immunotherapy.",
+        "doi": "10.1016/j.bbcan.2021.188640"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "36158269",
+        "pmcid": "PMC9346457",
+        "title": "Tumor microenvironment in pancreatic ductal adenocarcinoma: Implications in i...",
+        "doi": "10.3748/wjg.v28.i27.3297"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "38942220",
+        "pmcid": "PMC12869627",
+        "title": "Spatial transcriptomics in pancreatic cancer: Advances, prospects and challen...",
+        "doi": "10.1016/j.critrevonc.2024.104430"
+      },
+      {
+        "reason": "browser_failed",
+        "pmid": "36077755",
+        "pmcid": "PMC9454553",
+        "title": "Clinical Strategies Targeting the Tumor Microenvironment of Pancreatic Ductal...",
+        "doi": "10.3390/cancers14174209"
+      }
+    ],
+    "workers": 2
+  }
+}
