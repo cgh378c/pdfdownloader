@@ -76,8 +76,8 @@ class PDFDownloader:
         )
 
         # 浏览器并发：两条通道各自独立的信号量与 worker_id 池。
-        # 默认 Europe PMC = 2，NCBI PMC = 1（NCBI 反爬更严，谨慎并发）。
-        europe_max = max(1, int(self.config.get("europepmc_max_concurrency", 2)))
+        # 默认全部串行（max=1）；如需放开并发把对应配置项调到 >1 即可。
+        europe_max = max(1, int(self.config.get("europepmc_max_concurrency", 1)))
         ncbi_max = max(1, int(self.config.get("ncbi_pmc_max_concurrency", 1)))
         self._europepmc_semaphore = threading.Semaphore(europe_max)
         self._ncbi_pmc_semaphore = threading.Semaphore(ncbi_max)
@@ -1334,6 +1334,9 @@ class NCBIPMCBrowserDownloader:
         if playwright_factory is None:
             return False
 
+        # 并发槽位：从 owner 的 NCBI 池子里拿一个 worker_id，对应一个独立 profile 目录；
+        # 拿不到（ncbi_pmc_max_concurrency 全占）就最多等 ncbi_pmc_browser_acquire_timeout（默认 60s）。
+        # 单文献最多花 ncbi_pmc_total_timeout_ms（默认 60s），到点强制结束。
         acquire_timeout = float(
             self.owner.config.get(
                 "ncbi_pmc_browser_acquire_timeout",
@@ -1347,21 +1350,27 @@ class NCBIPMCBrowserDownloader:
             logger.warning("NCBI PMC 浏览器兜底并发槽位忙，跳过本次尝试")
             return False
 
+        total_timeout_ms = int(self.owner.config.get("ncbi_pmc_total_timeout_ms", 60000))
         stage = "初始化"
         started_at = time.time()
+        deadline_ts = started_at + total_timeout_ms / 1000.0
+
+        def remaining_ms(min_floor: int = 1000) -> int:
+            left = int((deadline_ts - time.time()) * 1000)
+            return max(min_floor, left)
+
+        def out_of_budget() -> bool:
+            return time.time() >= deadline_ts
+
         try:
-            self.owner._wait_for_browser_fallback_interval(self.SOURCE_NAME)
             pdf_path = self.owner.download_dir / self.owner._browser_pdf_filename(literature)
-            timeout_ms = int(
-                self.owner.config.get(
-                    "ncbi_pmc_browser_timeout_ms",
-                    self.owner.config.get("browser_fallback_timeout_ms", 60000),
-                )
-            )
             referer = self._pick_referer()
 
             logger.info(
-                "NCBI PMC 页面兜底使用 PMCID: %s (worker=%s)", pmcid, worker_id
+                "NCBI PMC 页面兜底使用 PMCID: %s (worker=%s, budget=%sms)",
+                pmcid,
+                worker_id,
+                total_timeout_ms,
             )
             logger.info("尝试 NCBI PMC 页面兜底下载: %s (referer=%s)", article_url, referer)
 
@@ -1373,7 +1382,7 @@ class NCBIPMCBrowserDownloader:
                     stage = "打开文章页"
                     response = page.goto(
                         article_url,
-                        timeout=timeout_ms,
+                        timeout=remaining_ms(),
                         wait_until="domcontentloaded",
                         referer=referer,
                     )
@@ -1385,9 +1394,16 @@ class NCBIPMCBrowserDownloader:
                         time.time() - started_at,
                     )
 
+                    if out_of_budget():
+                        logger.warning(
+                            "NCBI PMC 60s 预算已耗尽（页面加载后）: url=%s",
+                            page.url,
+                        )
+                        return False
+
                     stage = "等待页面稳定"
                     try:
-                        page.wait_for_load_state("networkidle", timeout=timeout_ms)
+                        page.wait_for_load_state("networkidle", timeout=remaining_ms())
                     except timeout_error as exc:
                         logger.warning(
                             "NCBI PMC 等待 networkidle 超时，继续查找 PDF 链接: url=%s, elapsed=%.1fs, error=%s",
@@ -1396,19 +1412,9 @@ class NCBIPMCBrowserDownloader:
                             exc,
                         )
 
-                    self._human_dwell(
-                        float(self.owner.config.get("ncbi_pmc_initial_dwell_seconds", 2.0)),
-                        jitter=0.45,
-                        min_seconds=0.6,
-                        description="文章页阅读停留",
-                    )
-                    self._human_scroll(page)
-                    self._human_dwell(
-                        float(self.owner.config.get("ncbi_pmc_post_scroll_dwell_seconds", 1.0)),
-                        jitter=0.6,
-                        min_seconds=0.3,
-                        description="滚动后停顿",
-                    )
+                    if out_of_budget():
+                        logger.warning("NCBI PMC 60s 预算已耗尽（networkidle 后）")
+                        return False
 
                     if self._page_has_access_challenge(page):
                         title = self.owner._safe_page_title(page)
@@ -1431,45 +1437,55 @@ class NCBIPMCBrowserDownloader:
                         )
                         return False
 
-                    self._human_mouse_meander(page)
+                    if out_of_budget():
+                        logger.warning("NCBI PMC 60s 预算已耗尽（定位 PDF 按钮后）")
+                        return False
 
                     stage = "解析PDF链接"
                     pdf_url = self._extract_pdf_url(page, pdf_link)
-                    use_browser_first = self._is_internal_url(pdf_url) or pdf_url is None
                     download_ok = False
 
-                    if use_browser_first:
-                        if self._click_pdf_and_capture(page, pdf_link, context, pdf_path, timeout_ms):
+                    # 关键改造：日志证明只要浏览器先打开过文章页，NCBI 就会下发
+                    # cloudpmc-viewer-pow / ncbi_sid 等 cookie 到 context；之后
+                    # context.request.get(pdf_url) 能直接拿到真 PDF。
+                    # 旧实现先点击 PDF 按钮，但 NCBI 的 PDF Viewer 不会触发
+                    # download / popup / navigation 事件，导致脚本卡 ~3 分钟。
+                    # 所以新策略：有 href 就先 request.get；只有完全没 href
+                    # 才走点击降级。
+                    if pdf_url:
+                        if self.owner._download_pdf_with_playwright_request(
+                            context, pdf_url, pdf_path, remaining_ms()
+                        ):
                             logger.info(
-                                "NCBI PMC 通过点击触发下载成功: %s",
-                                pdf_url or "(无 href, 走点击降级)",
+                                "NCBI PMC 通过浏览器 cookie 直接 request 下载成功: %s",
+                                pdf_url,
                             )
                             download_ok = True
-                        elif pdf_url and self.owner._download_pdf_with_playwright_request(
-                            context, pdf_url, pdf_path, timeout_ms
+                        elif not out_of_budget() and self._click_pdf_and_capture(
+                            page, pdf_link, context, pdf_path, remaining_ms()
                         ):
-                            logger.info("NCBI PMC 点击未成功，回退 request 下载成功: %s", pdf_url)
+                            logger.info(
+                                "NCBI PMC request 失败，回退点击下载成功: %s",
+                                pdf_url,
+                            )
                             download_ok = True
                     else:
-                        # 跨域出版商链接：携带 ncbi cookie 直接 request 反而更稳，
-                        # 也最像真人浏览器在新标签里直接打开 PDF。
-                        if pdf_url and self.owner._download_pdf_with_playwright_request(
-                            context, pdf_url, pdf_path, timeout_ms
+                        # 没有 href 只能用点击触发的方式
+                        if self._click_pdf_and_capture(
+                            page, pdf_link, context, pdf_path, remaining_ms()
                         ):
-                            logger.info("NCBI PMC 通过 PDF 链接直接下载成功: %s", pdf_url)
-                            download_ok = True
-                        elif self._click_pdf_and_capture(page, pdf_link, context, pdf_path, timeout_ms):
-                            logger.info("NCBI PMC 跨域 request 失败，回退点击下载成功")
+                            logger.info("NCBI PMC 无 href，通过点击触发下载成功")
                             download_ok = True
 
                     if not download_ok:
                         logger.warning(
                             "NCBI PMC PDF 按钮未能触发下载或PDF页面: pdf_url=%s, article_url=%s, "
-                            "current_url=%s, title=%r",
+                            "current_url=%s, title=%r, elapsed=%.1fs",
                             pdf_url,
                             article_url,
                             page.url,
                             self.owner._safe_page_title(page),
+                            time.time() - started_at,
                         )
                         return False
                 finally:
@@ -1524,23 +1540,45 @@ class NCBIPMCBrowserDownloader:
         return bool(cls._CHALLENGE_PATTERN.search(challenge_text))
 
     _PDF_PICK_ATTR = "data-pmc-pdf-pick"
+    _MOBILE_GA_LABEL_PATTERN = re.compile(r"mobile", re.I)
 
     def _find_pdf_link(self, page):
         # 改造点：原实现拿到第一个匹配的 anchor 就返回，但 PMC 文章页里
         # /instance/.../bin/<NIHMSxxx-supplement-*.pdf> 这类补充材料经常
-        # 排在主 PDF 之前，导致下载下来不是正文。这里做两件事：
-        #   1) 一次性把所有看似 PDF 的 anchor 拿出来；
-        #   2) 用 _classify_pdf_url 选 main > unknown；
-        #   3) 在 DOM 上给中选的 anchor 打一个唯一属性，再用普通 CSS
+        # 排在主 PDF 之前，导致下载下来不是正文。
+        # 另一个坑是 NCBI PMC 文章页有两个 aria-label="Download PDF" 的 anchor：
+        # 桌面版 (data-ga-label="pdf_download") 和移动端 (data-ga-label="pdf_download_mobile")。
+        # 桌面 viewport 下移动端那个被 CSS display:none，但仍然在 DOM 顺序里靠前，
+        # 选中后点击只会一直 timeout（element is not visible）。所以这里：
+        #   1) 收集 anchor 时同时拿 visible + data-ga-label；
+        #   2) 优先在 "可见 + 非 mobile" 子集里选；选不到才退回全量。
+        #   3) 用 _classify_pdf_url 选 main > unknown；
+        #   4) 在 DOM 上给中选的 anchor 打一个唯一属性，再用普通 CSS
         #      locator 拿到真正的 Locator，保留后续 hover / click 流。
         try:
             anchors = page.evaluate(
-                """() => Array.from(document.querySelectorAll('a')).map((anchor) => ({
-                    href: anchor.href || '',
-                    text: anchor.textContent || '',
-                    aria: anchor.getAttribute('aria-label') || '',
-                    title: anchor.getAttribute('title') || ''
-                }))"""
+                """() => Array.from(document.querySelectorAll('a')).map((anchor) => {
+                    let visible = false;
+                    try {
+                        const rect = anchor.getBoundingClientRect();
+                        const style = window.getComputedStyle(anchor);
+                        visible = (
+                            rect.width > 0 &&
+                            rect.height > 0 &&
+                            style.display !== 'none' &&
+                            style.visibility !== 'hidden' &&
+                            style.opacity !== '0'
+                        );
+                    } catch (_) {}
+                    return {
+                        href: anchor.href || '',
+                        text: anchor.textContent || '',
+                        aria: anchor.getAttribute('aria-label') || '',
+                        title: anchor.getAttribute('title') || '',
+                        ga_label: anchor.getAttribute('data-ga-label') || '',
+                        visible: visible,
+                    };
+                })"""
             )
         except Exception as exc:
             logger.debug("NCBI PMC 收集 anchor 失败: %s", exc)
@@ -1549,7 +1587,7 @@ class NCBIPMCBrowserDownloader:
         if not isinstance(anchors, list):
             anchors = []
 
-        url, kind = PDFDownloader._select_best_pdf_anchor(anchors, page.url)
+        url, kind = self._pick_best_anchor(anchors, page.url)
         if url:
             locator = self._mark_and_locate_anchor(page, url)
             if locator is not None:
@@ -1585,18 +1623,93 @@ class NCBIPMCBrowserDownloader:
 
         return None
 
+    def _pick_best_anchor(
+        self, anchors: list[dict[str, Any]], page_url: str
+    ) -> tuple[Optional[str], str]:
+        """优先在 "可见 + 非 mobile" 子集里挑 PDF 链接，失败再回退到全量。
+
+        返回 (resolved_url, classification)；与 ``_select_best_pdf_anchor`` 对齐。
+        """
+
+        def _is_mobile_anchor(anchor: dict[str, Any]) -> bool:
+            ga_label = (anchor.get("ga_label") or "").strip()
+            if ga_label and self._MOBILE_GA_LABEL_PATTERN.search(ga_label):
+                return True
+            text = " ".join(
+                [
+                    str(anchor.get("aria") or ""),
+                    str(anchor.get("title") or ""),
+                ]
+            )
+            return bool(self._MOBILE_GA_LABEL_PATTERN.search(text))
+
+        visible = [
+            anchor
+            for anchor in anchors
+            if anchor.get("visible") and not _is_mobile_anchor(anchor)
+        ]
+
+        if visible:
+            url, kind = PDFDownloader._select_best_pdf_anchor(visible, page_url)
+            if url:
+                return url, kind
+
+        # 退回到全量：可能 visible 计算异常，或者站点的 PDF 按钮真的隐藏在折叠面板里，
+        # 不能仅靠可见性一刀切。
+        return PDFDownloader._select_best_pdf_anchor(anchors, page_url)
+
     def _mark_and_locate_anchor(self, page, target_url: str):
-        """在 DOM 上给目标 anchor 打一个 data 属性，再用普通 CSS 取出 Locator。"""
+        """在 DOM 上给目标 anchor 打一个 data 属性，再用普通 CSS 取出 Locator。
+
+        踩过的坑：NCBI PMC 文章页里桌面版 (data-ga-label="pdf_download") 和
+        mobile 版 (data-ga-label="pdf_download_mobile") 两个 anchor 的 href
+        其实是**同一个 URL**，所以单看 URL 区分不出来；如果 mobile 在 DOM 顺序
+        靠前，``Array.find(href === target)`` 会返回隐藏元素，Playwright 点击
+        会一直 timeout（element is not visible）。所以这里的策略是：
+          1) 先在"可见 + 非 mobile"的 anchor 子集里找匹配；
+          2) 没找到再退回到 mobile / 不可见 anchor。
+        """
         attr = self._PDF_PICK_ATTR
         try:
             page.evaluate(
                 """([target, attr]) => {
                     document.querySelectorAll(`[${attr}]`).forEach((el) => el.removeAttribute(attr));
+                    const isVisible = (el) => {
+                        try {
+                            const rect = el.getBoundingClientRect();
+                            const style = window.getComputedStyle(el);
+                            return (
+                                rect.width > 0 &&
+                                rect.height > 0 &&
+                                style.display !== 'none' &&
+                                style.visibility !== 'hidden' &&
+                                style.opacity !== '0'
+                            );
+                        } catch (_) {
+                            return false;
+                        }
+                    };
+                    const isMobile = (el) => {
+                        const ga = (el.getAttribute('data-ga-label') || '').toLowerCase();
+                        if (ga.includes('mobile')) return true;
+                        const aria = (el.getAttribute('aria-label') || '').toLowerCase();
+                        if (aria.includes('mobile')) return true;
+                        return false;
+                    };
                     const links = Array.from(document.querySelectorAll('a'));
-                    const found = links.find((a) => (a.href || '') === target);
-                    if (found) {
-                        found.setAttribute(attr, '1');
-                        return true;
+                    const matches = links.filter((a) => (a.href || '') === target);
+                    const candidates = [
+                        matches.filter((a) => isVisible(a) && !isMobile(a)),
+                        matches.filter((a) => isVisible(a)),
+                        matches.filter((a) => !isMobile(a)),
+                        matches,
+                    ];
+                    for (const group of candidates) {
+                        const picked = group[0];
+                        if (picked) {
+                            picked.setAttribute(attr, '1');
+                            return true;
+                        }
                     }
                     return false;
                 }""",
@@ -1633,12 +1746,24 @@ class NCBIPMCBrowserDownloader:
         return urllib.parse.urljoin(page.url, href)
 
     def _click_pdf_and_capture(self, page, pdf_link, context, pdf_path: Path, timeout_ms: int) -> bool:
-        short_timeout = min(
-            timeout_ms, int(self.owner.config.get("ncbi_pmc_click_capture_timeout_ms", 30000))
+        # timeout_ms 是调用方剩余的总预算；下面三段（download/popup/跳转）共享这个预算。
+        # 关键：每段都用 _segment_timeout() 重新算"当前剩余 / 还要走几段"，避免任何一段
+        # 把所有预算耗光。同时 short_timeout_cap 给单段一个上限，防止预算很大时单段挂太久。
+        deadline_ts = time.time() + timeout_ms / 1000.0
+        short_timeout_cap = int(
+            self.owner.config.get("ncbi_pmc_click_capture_timeout_ms", 15000)
         )
 
+        def _segment_timeout(remaining_segments: int, min_floor: int = 1500) -> int:
+            left_ms = int((deadline_ts - time.time()) * 1000)
+            if left_ms <= min_floor:
+                return min_floor
+            share = left_ms // max(1, remaining_segments)
+            return max(min_floor, min(short_timeout_cap, share))
+
         try:
-            with page.expect_download(timeout=short_timeout) as download_info:
+            seg_timeout = _segment_timeout(3)
+            with page.expect_download(timeout=seg_timeout) as download_info:
                 self._human_click(page, pdf_link)
             self.owner.download_dir.mkdir(parents=True, exist_ok=True)
             if pdf_path.exists():
@@ -1662,17 +1787,18 @@ class NCBIPMCBrowserDownloader:
             logger.info("NCBI PMC 点击后未捕获 download 事件，尝试捕获页面跳转: %s", exc)
 
         try:
-            with page.expect_popup(timeout=short_timeout) as popup_info:
+            seg_timeout = _segment_timeout(2)
+            with page.expect_popup(timeout=seg_timeout) as popup_info:
                 self._human_click(page, pdf_link)
             popup = popup_info.value
-            popup_url = self.owner._wait_for_page_url(popup, timeout_ms=short_timeout)
+            popup_url = self.owner._wait_for_page_url(popup, timeout_ms=_segment_timeout(2))
             if popup_url:
                 logger.info("NCBI PMC PDF 打开新页面: %s", popup_url)
                 if self._is_internal_url(popup_url):
-                    if self._capture_pdf_via_browser(popup, pdf_path, short_timeout):
+                    if self._capture_pdf_via_browser(popup, pdf_path, _segment_timeout(1)):
                         return True
                 return self.owner._download_pdf_with_playwright_request(
-                    context, popup_url, pdf_path, timeout_ms
+                    context, popup_url, pdf_path, _segment_timeout(1)
                 )
             logger.info("NCBI PMC PDF 新页面未在超时内产生有效URL")
         except Exception as exc:
@@ -1682,12 +1808,20 @@ class NCBIPMCBrowserDownloader:
             before_url = page.url
             self._human_click(page, pdf_link)
             page_url = self.owner._wait_for_page_url(
-                page, timeout_ms=short_timeout, previous_url=before_url
+                page, timeout_ms=_segment_timeout(1), previous_url=before_url
             )
             if page_url:
                 logger.info("NCBI PMC PDF 当前页跳转: %s", page_url)
+                # NCBI 的 articles/PMCxxx/pdf/yyy.pdf 第一次 GET 通常会落到一个
+                # "Preparing to download..." 的 HTML 跳板页，再由 meta-refresh /
+                # JS redirect 到真 PDF。直接 request.get 拿到的是跳板页 HTML，
+                # 所以这里改成走 _capture_pdf_via_browser：先让浏览器自己把跳板
+                # 页执行完、稳定到真 PDF URL，再用浏览器会话 fetch。
+                if self._capture_pdf_via_browser(page, pdf_path, _segment_timeout(1)):
+                    return True
+                # 浏览器路径失败时，再退回原来的 request.get 兜底。
                 return self.owner._download_pdf_with_playwright_request(
-                    context, page_url, pdf_path, timeout_ms
+                    context, page.url or page_url, pdf_path, _segment_timeout(1)
                 )
         except Exception as exc:
             logger.info("NCBI PMC 当前页跳转捕获失败: %s", exc)
@@ -1695,12 +1829,20 @@ class NCBIPMCBrowserDownloader:
         return False
 
     def _capture_pdf_via_browser(self, page, pdf_path: Path, timeout_ms: int) -> bool:
-        # 当 PDF 在新 tab 中以 PDF Viewer 打开时，浏览器不会再触发 download 事件，
-        # 这里用 page.pdf 之外的方式：直接 fetch 一份与浏览器同会话的内容。
+        # 当 PDF 在新 tab 中以 PDF Viewer 打开（或者 NCBI 把 PDF URL 当作 HTML
+        # 跳板页处理）时，浏览器不会触发 download 事件，所以直接借用 Playwright
+        # 的 context.request 拿一份与浏览器同会话（含 cookie）的内容。
+        # 关键改动：先 wait_for_load_state(domcontentloaded) -> 再尝试 networkidle，
+        # 让 NCBI "Preparing to download..." 这种中间跳板页跑完 redirect。
         try:
             page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
         except Exception as exc:
-            logger.debug("NCBI PMC 等待 popup domcontentloaded 失败（忽略）: %s", exc)
+            logger.debug("NCBI PMC 等待 domcontentloaded 失败（忽略）: %s", exc)
+
+        try:
+            page.wait_for_load_state("networkidle", timeout=timeout_ms)
+        except Exception as exc:
+            logger.debug("NCBI PMC 等待 networkidle 失败（忽略）: %s", exc)
 
         url = getattr(page, "url", "") or ""
         if not url or not url.lower().startswith("http"):

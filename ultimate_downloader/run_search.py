@@ -17,7 +17,7 @@ except ImportError:
     from pdf_downloader import PDFDownloader
 
 
-DEFAULT_DOWNLOAD_WORKERS = 2
+DEFAULT_DOWNLOAD_WORKERS = 1
 
 
 LOGGER_NAMESPACE = "ultimate_downloader"
