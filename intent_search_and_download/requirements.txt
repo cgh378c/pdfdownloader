@@ -1,0 +1,11 @@
+# 意图搜索
+requests
+openai
+
+# PDF 下载（浏览器兜底）
+playwright
+playwright-stealth
+
+# HTTP API
+flask
+flask-cors

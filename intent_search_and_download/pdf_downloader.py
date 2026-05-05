@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover - requests is expected in normal runtime
     requests = None
 
 try:
-    from .literature_searcher import Literature
+    from .literature import Literature
     from .find_pmcid import (
         NCBI_IDCONV_URL as PMC_IDCONV_URL,
         PMCIDResolver,
@@ -26,7 +26,7 @@ try:
         strip_pmc_prefix as _module_strip_pmc_prefix,
     )
 except ImportError:
-    from literature_searcher import Literature  # type: ignore
+    from literature import Literature  # type: ignore
     from find_pmcid import (  # type: ignore
         NCBI_IDCONV_URL as PMC_IDCONV_URL,
         PMCIDResolver,
