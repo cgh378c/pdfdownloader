@@ -22,7 +22,7 @@ import json
 import importlib.util
 import threading
 from collections import deque
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 # 配置日志
 logging.basicConfig(
@@ -1147,11 +1147,7 @@ class RobustUnifiedPDFDownloader:
         Returns:
             是否下载成功
         """
-        # 使用增强的替代源搜索
-        alt_urls = self._enhanced_alternative_search(literature)
-
-        # 按优先级尝试下载
-        for source_name, pdf_url, priority in alt_urls:
+        for source_name, pdf_url, priority in self._iter_alternative_sources(literature):
             try:
                 start_time = time.time()
                 success = self._download_direct_pdf(pdf_url, literature)
@@ -1201,6 +1197,15 @@ class RobustUnifiedPDFDownloader:
 
         self._url_validation_cache[url] = False
         return False
+
+    def _iter_alternative_sources(self, literature: Literature):
+        """先尝试可从 DOI 直接确定的开放获取链接，再查询替代源。"""
+        doi = (literature.doi or "").strip().lower()
+        if re.fullmatch(r"10\.1371/journal\.pone\.[0-9]+", doi):
+            query = urlencode({"id": doi, "type": "printable"})
+            yield "plos_one", f"https://journals.plos.org/plosone/article/file?{query}", 1.0
+
+        yield from self._enhanced_alternative_search(literature)
 
     def _enhanced_alternative_search(self, literature: Literature):
         """增强的替代PDF源搜索，带优先级排序和URL验证"""
