@@ -558,52 +558,37 @@ class AsyncPDFDownloaderAPI:
         self.api = PDFDownloaderAPI(config)
         self.executor = ThreadPoolExecutor(max_workers=max_workers)
 
+    async def __aenter__(self) -> "AsyncPDFDownloaderAPI":
+        return self
+
+    async def __aexit__(self, exc_type, exc_value, traceback) -> None:
+        # close() waits for workers. Run it outside the event loop.
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, self.close)
+
+    async def _run_sync(self, operation, *args):
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.executor, operation, *args)
+
     async def search(self, query: str, max_results: int = 50) -> SearchResult:
         """异步搜索文献"""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor,
-            self.api.search,
-            query,
-            max_results
-        )
+        return await self._run_sync(self.api.search, query, max_results)
 
     async def download_by_doi(self, doi: str) -> DownloadResult:
         """异步通过DOI下载"""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor,
-            self.api.download_by_doi,
-            doi
-        )
+        return await self._run_sync(self.api.download_by_doi, doi)
 
     async def download_by_pmid(self, pmid: str) -> DownloadResult:
         """异步通过PMID下载"""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor,
-            self.api.download_by_pmid,
-            pmid
-        )
+        return await self._run_sync(self.api.download_by_pmid, pmid)
 
     async def batch_download(self, identifiers: List[Dict[str, str]]) -> List[DownloadResult]:
         """异步批量下载"""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor,
-            self.api.batch_download,
-            identifiers
-        )
+        return await self._run_sync(self.api.batch_download, identifiers)
 
     async def search_and_download(self, query: str, max_results: int = 50) -> Dict[str, Any]:
         """异步搜索并下载"""
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(
-            self.executor,
-            self.api.search_and_download,
-            query,
-            max_results
-        )
+        return await self._run_sync(self.api.search_and_download, query, max_results)
 
     def close(self):
         """关闭异步API"""

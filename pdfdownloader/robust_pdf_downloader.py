@@ -781,14 +781,18 @@ class RobustUnifiedPDFDownloader:
         literature.oa_sources = oa_sources
         return literature.oa_status
 
-    def search_by_intent(self, intent: str, context: Dict = None, max_results: int = 50) -> Dict:
+    def search_by_intent(
+        self, intent: str, context: Dict = None, max_results: int = 50,
+        *, pubmed_expansion_query: Optional[str] = None,
+    ) -> Dict:
         """
         根据用户意图搜索文献（使用LLM生成检索句）
 
         Args:
             intent: 用户检索意图描述
             context: 额外的上下文信息
-            max_results: 每个平台的最大返回结果数
+            max_results: 每次检索的最大返回结果数
+            pubmed_expansion_query: 调用方提供的可选 PubMed 场景检索式
 
         Returns:
             包含PubMed和Semantic Scholar检索结果的字典
@@ -817,6 +821,10 @@ class RobustUnifiedPDFDownloader:
                 results["pubmed"] = []
                 results["pubmed_error"] = str(e)
 
+        expansion_query = (pubmed_expansion_query or "").strip()
+        if expansion_query and expansion_query != (queries[0] or "").strip():
+            self._add_pubmed_expansion(results, expansion_query, max_results)
+
         # Semantic Scholar检索
         if queries[1]:
             try:
@@ -834,6 +842,26 @@ class RobustUnifiedPDFDownloader:
                 results["semantic_scholar_error"] = str(e)
 
         return results
+
+    def _add_pubmed_expansion(self, results: Dict, query: str, max_results: int) -> None:
+        """保留主检索排序，并在独立字段中返回新增的 PubMed 记录。"""
+        results["pubmed_expansion_query"] = query
+        results["pubmed_expansion"] = []
+        try:
+            self._rate_limit_wait()
+            papers = self.pubmed_searcher.search(query, max_results=max_results)
+        except Exception as error:
+            logging.warning("PubMed 场景检索失败: %s", type(error).__name__)
+            results["pubmed_expansion_error"] = type(error).__name__
+            return
+
+        seen = {paper.pmid for paper in results.get("pubmed", []) if paper.pmid}
+        for paper in papers:
+            if paper.pmid and paper.pmid in seen:
+                continue
+            results["pubmed_expansion"].append(paper)
+            if paper.pmid:
+                seen.add(paper.pmid)
 
     def search_by_id(self, identifier: str, id_type: str = "auto") -> Optional[Literature]:
         """

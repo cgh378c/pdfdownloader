@@ -8,7 +8,7 @@ import os
 import requests
 import time
 import random
-from openai import AzureOpenAI
+from openai import AzureOpenAI, OpenAI
 from typing import Dict, Tuple, List, Optional, Any
 import json
 import xml.etree.ElementTree as ET
@@ -319,8 +319,12 @@ class PubMedSearcher(BaseLiteratureSearcher):
             params=params
         )
 
-        idlist = response_data.get("esearchresult", {}).get("idlist", [])
-        return [str(pmid) for pmid in idlist]
+        result = response_data.get("esearchresult", {})
+        warning_list = result.get("warninglist", {})
+        for phrase in warning_list.get("quotedphrasesnotfound", []):
+            logging.warning("PubMed ESearch 未匹配检索短语: %r", phrase)
+
+        return [str(pmid) for pmid in result.get("idlist", [])]
 
     def _fetch_details(self, pmids: List[str]) -> List[Literature]:
         """获取文献详细信息"""
@@ -2472,24 +2476,48 @@ class LiteratureSearchGenerator:
     """文献检索句生成器"""
 
     def __init__(self, config: Dict = AZURE_OPENAI_CONFIG):
-        """初始化LLM客户端"""
-        self.client = None
-        self.model = config["deployment"]
+        """配置检索式生成所用的模型。"""
+        self.provider = os.environ.get("PDFDOWNLOADER_LLM_PROVIDER", "azure").strip().lower()
+        if self.provider not in {"azure", "deepseek"}:
+            raise ValueError("PDFDOWNLOADER_LLM_PROVIDER must be azure or deepseek")
 
-        # 只有当API key存在时才初始化客户端
-        if config.get("subscription_key"):
-            try:
-                self.client = AzureOpenAI(
-                    azure_endpoint=config["endpoint"],
-                    api_key=config["subscription_key"],
-                    api_version=config["api_version"]
-                )
-                logging.info("Azure OpenAI客户端初始化成功")
-            except Exception as e:
-                logging.error(f"Azure OpenAI客户端初始化失败: {str(e)}")
-                self.client = None
+        self.client = None
+        try:
+            if self.provider == "deepseek":
+                self.model = os.environ.get("DEEPSEEK_MODEL") or "deepseek-flash"
+                api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+                if api_key:
+                    self.client = OpenAI(
+                        base_url="https://api.deepseek.com",
+                        api_key=api_key,
+                        timeout=15.0,
+                        max_retries=0,
+                    )
+            else:
+                self.model = config["deployment"]
+                if config.get("subscription_key"):
+                    self.client = AzureOpenAI(
+                        azure_endpoint=config["endpoint"],
+                        api_key=config["subscription_key"],
+                        api_version=config["api_version"],
+                    )
+        except Exception as error:
+            logging.warning("检索模型初始化失败 (%s): %s", self.provider, type(error).__name__)
+
+    def _complete_query(self, messages: List[Dict[str, str]]) -> str:
+        if self.provider == "deepseek":
+            options = {"max_tokens": 512, "extra_body": {"thinking": {"type": "disabled"}}}
         else:
-            logging.warning("未提供Azure OpenAI API key，将使用手动生成的检索句")
+            options = {"max_completion_tokens": 20000}
+
+        response = self.client.chat.completions.create(
+            model=self.model, messages=messages, **options
+        )
+        choice = response.choices[0]
+        query = (choice.message.content or "").strip()
+        if not query or choice.finish_reason == "length":
+            raise ValueError("Empty or truncated search query")
+        return query
 
     def _generate_manual_pubmed_query(self, intent: str, context: Dict = None) -> str:
         """
@@ -2597,27 +2625,6 @@ class LiteratureSearchGenerator:
             query = intent  # 备选方案
 
         return query
-    """文献检索句生成器"""
-
-    def __init__(self, config: Dict = AZURE_OPENAI_CONFIG):
-        """初始化LLM客户端"""
-        self.client = None
-        self.model = config["deployment"]
-
-        # 只有当API key存在时才初始化客户端
-        if config.get("subscription_key"):
-            try:
-                self.client = AzureOpenAI(
-                    azure_endpoint=config["endpoint"],
-                    api_key=config["subscription_key"],
-                    api_version=config["api_version"]
-                )
-                logging.info("Azure OpenAI客户端初始化成功")
-            except Exception as e:
-                logging.error(f"Azure OpenAI客户端初始化失败: {str(e)}")
-                self.client = None
-        else:
-            logging.warning("未提供Azure OpenAI API key，将使用手动生成的检索句")
 
     def generate_pubmed_query(self, intent: str, context: Dict = None) -> str:
         """
@@ -2632,15 +2639,14 @@ class LiteratureSearchGenerator:
         """
         # 如果客户端未初始化，使用手动生成的检索句
         if self.client is None:
-            logging.warning("Azure OpenAI客户端未初始化，使用手动生成的检索句")
+            logging.warning("检索模型未配置 (%s)，使用手动生成的检索句", self.provider)
             return self._generate_manual_pubmed_query(intent, context)
 
         prompt = self._construct_pubmed_prompt(intent, context)
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
+            query = self._complete_query(
+                [
                     {
                         "role": "system",
                         "content": """你是一个专业的医学文献检索专家，擅长生成PubMed检索句。
@@ -2652,11 +2658,10 @@ class LiteratureSearchGenerator:
 5. 返回只包含检索句，不要额外解释"""
                     },
                     {"role": "user", "content": prompt}
-                ],
-                max_completion_tokens=20000
+                ]
             )
 
-            return response.choices[0].message.content.strip()
+            return query
 
         except Exception as e:
             logging.error(f"生成PubMed检索句失败: {str(e)}")
@@ -2676,15 +2681,14 @@ class LiteratureSearchGenerator:
         """
         # 如果客户端未初始化，使用手动生成的检索句
         if self.client is None:
-            logging.warning("Azure OpenAI客户端未初始化，使用手动生成的检索句")
+            logging.warning("检索模型未配置 (%s)，使用手动生成的检索句", self.provider)
             return self._generate_manual_semantic_scholar_query(intent, context)
 
         prompt = self._construct_semantic_scholar_prompt(intent, context)
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
+            query = self._complete_query(
+                [
                     {
                         "role": "system",
                         "content": """你是一个专业的学术文献检索专家，擅长生成Semantic Scholar检索句。
@@ -2700,15 +2704,13 @@ IMPORTANT - Semantic Scholar API语法限制：
 7. 返回只包含检索句，不要额外解释"""
                     },
                     {"role": "user", "content": prompt}
-                ],
-                max_completion_tokens=20000
+                ]
             )
-
-            query = response.choices[0].message.content.strip()
 
             # 后处理：移除不符合API语法的部分
             query = self._clean_semantic_scholar_query(query)
-
+            if not query:
+                raise ValueError("Empty Semantic Scholar query after cleanup")
             return query
 
         except Exception as e:
@@ -2723,7 +2725,7 @@ IMPORTANT - Semantic Scholar API语法限制：
 
 请生成PubMed检索句，要求：
 1. 使用标准的PubMed语法
-2. 包含肿瘤和免疫相关术语的MeSH词和自由词
+2. 仅在确定术语是正式 MeSH 主题词时使用 [MeSH Terms]，否则使用 [TIAB] 自由词
 3. 考虑同义词和近义词的组合
 4. 合理使用字段标签如[TIAB]、[MeSH]、[AU]等
 5. 可以包含时间范围、文献类型等限制条件
@@ -2752,88 +2754,12 @@ IMPORTANT - Semantic Scholar API语法限制：
         return base_prompt
 
     def _clean_semantic_scholar_query(self, query: str) -> str:
-        """
-        清理Semantic Scholar查询，移除不符合API语法的部分
-
-        Args:
-            query: 原始查询
-
-        Returns:
-            清理后的查询
-        """
-        if not query:
-            return ""
-
-        import re
-
-        # 1. 移除嵌套的field语法（如 author:(name:"John" AND ...)）
-        nested_pattern = r'\w+:\(\s*(?:"[^"]*"|\'[^\']*\'|[^\(\)]+)\s*(?:\s+(?:AND|OR)\s+(?:"[^"]*"|\'[^\']*\'|[^\(\)]+))*\s*\)'
-        query = re.sub(nested_pattern, '', query)
-
-        # 2. 移除year:字段（年份应作为URL参数）
-        query = re.sub(r'year:\s*\d{4}(?:\s*-\s*\d{4})?', '', query)
-
-        # 3. 移除field:语法前缀，转换为简单关键词
-        query = re.sub(r'\b(title|abstract|venue|journal|author|abstract):\s*', '', query)
-
-        # 4. 简化复杂的布尔逻辑
-        # 计算OR/AND的数量，如果太多则简化查询
-        or_count = len(re.findall(r'\bOR\b', query))
-        and_count = len(re.findall(r'\bAND\b', query))
-
-        # 如果查询太复杂（超过3个OR或2个AND），则提取核心关键词
-        if or_count > 3 or and_count > 2:
-            # 提取引号内的短语和主要关键词
-            quoted_phrases = re.findall(r'"([^"]*)"', query)
-            main_keywords = []
-
-            # 提取主要概念（前3个重要术语）
-            if 'tumor microenvironment' in query.lower() or 'tme' in query.lower():
-                main_keywords.append('tumor microenvironment')
-            if 'immune checkpoint' in query.lower() or 'ici' in query.lower():
-                main_keywords.append('immune checkpoint inhibitors')
-            if 'pd-1' in query.lower() or 'pd-l1' in query.lower():
-                main_keywords.append('PD-1')
-            if 'treg' in query.lower() or 'regulatory t' in query.lower():
-                main_keywords.append('Treg')
-            if 'non-small cell lung cancer' in query.lower() or 'nsclc' in query.lower():
-                main_keywords.append('NSCLC')
-            if 'adverse event' in query.lower() or 'irae' in query.lower():
-                main_keywords.append('adverse events')
-
-            # 如果有引号短语，优先使用
-            if quoted_phrases:
-                query = ' '.join(quoted_phrases[:2])  # 只保留前2个短语
-            elif main_keywords:
-                query = ' '.join(main_keywords[:2])  # 只保留前2个关键词
-            else:
-                query = "tumor microenvironment immune checkpoint inhibitors"
-
-            return query
-
-        # 5. 修复多余的AND/OR
-        query = re.sub(r'\b(AND|OR)\b\s+\b(AND|OR)\b', r'\1', query)
-        query = re.sub(r'^\s*(AND|OR)\s+', '', query)
-        query = re.sub(r'\s+(AND|OR)\s*$', '', query)
-
-        # 6. 清理空括号和多余空格
-        query = re.sub(r'\(\s*\)', '', query)
-        query = re.sub(r'\s+', ' ', query)
-        query = query.strip()
-
-        # 7. 如果查询仍然太长（超过200字符），截断
-        if len(query) > 200:
-            # 保留前200字符，但确保在单词边界
-            query = query[:200]
-            last_space = query.rfind(' ')
-            if last_space > 150:  # 确保不会太短
-                query = query[:last_space]
-
-        # 8. 如果查询为空或太短，使用默认关键词
-        if not query or len(query) < 3:
-            query = "tumor microenvironment immune checkpoint inhibitors"
-
-        return query
+        """Normalize relevance-search syntax while keeping the original search terms."""
+        query = re.sub(r"\byear:\s*\d{4}(?:\s*-\s*\d{4})?", " ", query, flags=re.I)
+        query = re.sub(r"\b(title|abstract|venue|journal|author|name|affiliation):\s*", " ", query, flags=re.I)
+        query = re.sub(r"\b(?:AND|OR|NOT)\b", " ", query)
+        query = re.sub(r'["()\-]+', " ", query)
+        return " ".join(query.split())
 
     def generate_both_queries(self, intent: str, context: Dict = None) -> Tuple[str, str]:
         """
