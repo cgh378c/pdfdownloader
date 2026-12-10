@@ -9,6 +9,7 @@ import os
 import sys
 import logging
 import asyncio
+import re
 from typing import Dict, List, Optional, Any, Union
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -92,6 +93,7 @@ class DownloadResult:
     alternative_sources: List[str] = field(default_factory=list)
     download_time: float = 0.0
     file_size: int = 0
+    pmc_url: Optional[str] = None
 
     def to_dict(self) -> Dict:
         """转换为字典"""
@@ -102,7 +104,8 @@ class DownloadResult:
             "error": self.error,
             "alternative_sources": self.alternative_sources,
             "download_time": self.download_time,
-            "file_size": self.file_size
+            "file_size": self.file_size,
+            "pmc_url": self.pmc_url
         }
 
 
@@ -331,35 +334,34 @@ class PDFDownloaderAPI:
         """
         import time
         start_time = time.time()
+        pmc_url = None
 
         try:
             logging.info(f"开始下载: {id_type}={identifier}")
 
-            # 调用下载器的download_by_id方法
-            success = self.downloader.download_by_id(identifier, id_type)
+            paper = self.downloader.search_by_id(identifier, id_type)
+            if paper is not None:
+                pmcid = (getattr(paper, "pmcid", None) or "").strip().upper()
+                if re.fullmatch(r"PMC[0-9]+", pmcid):
+                    pmc_url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"
 
-            download_time = time.time() - start_time
+                downloaded = self.downloader.download_pdf(paper)
+                if downloaded and paper.pdf_path and os.path.isfile(paper.pdf_path):
+                    return DownloadResult(
+                        success=True,
+                        file_path=paper.pdf_path,
+                        status="success",
+                        download_time=time.time() - start_time,
+                        file_size=os.path.getsize(paper.pdf_path),
+                        pmc_url=pmc_url,
+                    )
 
-            if success:
-                # 查找下载的文件
-                download_dir = self.config["pdf_download_dir"]
-                file_path = self._find_downloaded_file(identifier, download_dir)
-                file_size = os.path.getsize(file_path) if file_path and os.path.exists(file_path) else 0
-
-                return DownloadResult(
-                    success=True,
-                    file_path=file_path,
-                    status="success",
-                    download_time=download_time,
-                    file_size=file_size
-                )
-            else:
-                return DownloadResult(
-                    success=False,
-                    status="failed",
-                    error="下载失败",
-                    download_time=download_time
-                )
+            return DownloadResult(
+                status="failed",
+                error="下载失败",
+                download_time=time.time() - start_time,
+                pmc_url=pmc_url,
+            )
 
         except Exception as e:
             logging.error(f"下载失败: {e}")
@@ -367,19 +369,9 @@ class PDFDownloaderAPI:
                 success=False,
                 status="failed",
                 error=str(e),
-                download_time=time.time() - start_time
+                download_time=time.time() - start_time,
+                pmc_url=pmc_url,
             )
-
-    def _find_downloaded_file(self, identifier: str, download_dir: str) -> Optional[str]:
-        """查找下载的文件"""
-        import re
-        safe_id = re.sub(r'[^\w\-_.]', '_', identifier)
-
-        for filename in os.listdir(download_dir):
-            if safe_id in filename and filename.endswith('.pdf'):
-                return os.path.join(download_dir, filename)
-
-        return None
 
     def classify_oa(self, literature: Literature) -> OAStatus:
         """
