@@ -1182,7 +1182,47 @@ class RobustUnifiedPDFDownloader:
         if pmc_url:
             yield "pubmed_central", pmc_url, 0.9
 
+        if re.fullmatch(r"10\.1002/14651858\.cd[0-9]+\.pub[0-9]+", doi):
+            yield from self._griffith_pdf_sources(doi)
+
         yield from self._enhanced_alternative_search(literature)
+
+    def _griffith_pdf_sources(self, doi: str):
+        """Find public PDFs attached to the exact review DOI in Griffith Research Online."""
+        api = "https://research-repository.griffith.edu.au/server/api"
+
+        def get_json(path, **params):
+            self._rate_limit_wait()
+            with self.session.get(
+                f"{api}/{path}", params=params, headers={"Accept": "application/hal+json"}, timeout=10
+            ) as response:
+                response.raise_for_status()
+                return response.json()
+
+        try:
+            listing = get_json("discover/search/objects", query=f'"{doi}"', size=5)
+            search = listing.get("_embedded", {}).get("searchResult", {})
+            for hit in search.get("_embedded", {}).get("objects", []):
+                item = hit.get("_embedded", {}).get("indexableObject", {})
+                identifiers = item.get("metadata", {}).get("dc.identifier.doi", [])
+                if not any(entry.get("value", "").strip().lower() == doi for entry in identifiers):
+                    continue
+
+                bundles = get_json(f"core/items/{item['uuid']}/bundles")
+                for bundle in bundles.get("_embedded", {}).get("bundles", []):
+                    if bundle.get("name") != "ORIGINAL":
+                        continue
+                    files = get_json(f"core/bundles/{bundle['uuid']}/bitstreams")
+                    pdfs = [
+                        file for file in files.get("_embedded", {}).get("bitstreams", [])
+                        if file.get("name", "").lower().endswith(".pdf")
+                    ]
+                    if len(pdfs) == 1:
+                        yield "griffith", f"{api}/core/bitstreams/{pdfs[0]['uuid']}/content", 0.8
+        except requests.exceptions.HTTPError as error:
+            logging.warning("无法读取 Griffith PDF 清单 (%s): HTTP %s", doi, error.response.status_code)
+        except (requests.exceptions.RequestException, ValueError, KeyError, TypeError, AttributeError) as error:
+            logging.warning("无法读取 Griffith PDF 清单 (%s): %s", doi, type(error).__name__)
 
     def _pmc_pdf_url(self, literature: Literature) -> Optional[str]:
         """Find the latest available PDF in NCBI's public PMC cloud dataset."""
@@ -1361,6 +1401,10 @@ class RobustUnifiedPDFDownloader:
                 # 尝试获取文件大小，使用GET请求并设置stream=True
                 get_response = self.session.get(pdf_url, timeout=10, stream=True, allow_redirects=True)
                 if get_response.status_code in [200, 206]:
+                    if "text/html" in get_response.headers.get("content-type", "").lower():
+                        get_response.close()
+                        logging.warning("PDF 地址返回了 HTML: %s", pdf_url)
+                        return False
                     content_length = get_response.headers.get('content-length')
                     if content_length:
                         file_size = int(content_length)
