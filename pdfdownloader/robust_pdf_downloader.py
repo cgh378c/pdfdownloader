@@ -1424,6 +1424,9 @@ class RobustUnifiedPDFDownloader:
                         self._write_full_response(probe, output)
                         return True
         except requests.RequestException:
+            # The probe can already have streamed part of an unvalidated full body.
+            output.seek(0)
+            output.truncate()
             self.network_monitor.record_request(10, success=False)
 
         deadline = time.monotonic() + timeout
@@ -1436,6 +1439,8 @@ class RobustUnifiedPDFDownloader:
             headers["Range"] = f"bytes={start}-{end}"
             if validator:
                 headers["If-Range"] = validator
+            else:
+                headers.pop("If-Range", None)
             response = None
             try:
                 response = self.session.get(pdf_url, headers=headers, timeout=min(timeout, 45),
@@ -1470,7 +1475,7 @@ class RobustUnifiedPDFDownloader:
                     return False
                 if output.tell() == total:
                     return True
-            except (requests.Timeout, requests.ConnectionError):
+            except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
                 # Discard an interrupted range and retry from its original offset.
                 if response is not None and response.status_code == 200:
                     start = 0
