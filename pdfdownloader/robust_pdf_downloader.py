@@ -1267,8 +1267,8 @@ class RobustUnifiedPDFDownloader:
             try:
                 self._rate_limit_wait()
                 doaj_result = self.doaj_api.search_article(literature.doi)
-                if doaj_result and self._is_valid_pdf_url(doaj_result):
-                    alt_sources.append(("doaj", doaj_result, 1.0))
+                if doaj_result and self._is_valid_pdf_url(doaj_result.url):
+                    alt_sources.append(("doaj", doaj_result.url, 1.0))
             except Exception as e:
                 logging.warning(f"DOAJ搜索失败: {e}")
 
@@ -1277,8 +1277,8 @@ class RobustUnifiedPDFDownloader:
             try:
                 self._rate_limit_wait()
                 pmc_result = self.europe_pmc_api.search_article(literature.doi or literature.title)
-                if pmc_result and self._is_valid_pdf_url(pmc_result):
-                    alt_sources.append(("europmc", pmc_result, 0.8))
+                if pmc_result and self._is_valid_pdf_url(pmc_result.url):
+                    alt_sources.append(("europmc", pmc_result.url, 0.8))
             except Exception as e:
                 logging.warning(f"Europe PMC搜索失败: {e}")
 
@@ -1913,8 +1913,8 @@ class RobustUnifiedPDFDownloader:
             try:
                 self._rate_limit_wait()
                 doaj_url = self.doaj_api.search_article(literature.doi)
-                if doaj_url and self._is_valid_pdf_url(doaj_url):
-                    sources.append(("doaj", doaj_url, 0.8))
+                if doaj_url and self._is_valid_pdf_url(doaj_url.url):
+                    sources.append(("doaj", doaj_url.url, 0.8))
             except Exception as e:
                 logging.warning(f"DOAJ搜索失败: {e}")
 
@@ -1923,8 +1923,8 @@ class RobustUnifiedPDFDownloader:
             try:
                 self._rate_limit_wait()
                 pmc_url = self.europe_pmc_api.search_article(literature.doi or literature.title)
-                if pmc_url and self._is_valid_pdf_url(pmc_url):
-                    sources.append(("europmc", pmc_url, 0.7))
+                if pmc_url and self._is_valid_pdf_url(pmc_url.url):
+                    sources.append(("europmc", pmc_url.url, 0.7))
             except Exception as e:
                 logging.warning(f"Europe PMC搜索失败: {e}")
 

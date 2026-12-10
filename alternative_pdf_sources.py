@@ -97,9 +97,9 @@ class DOAJAPI:
         """Setup session with retries"""
         session = requests.Session()
         retry_strategy = Retry(
-            total=3,
-            backoff_factor=1,
-            status_forcelist=[429, 500, 502, 503, 504]
+            total=1,
+            status_forcelist=[500, 502, 503, 504],
+            respect_retry_after_header=False
         )
         adapter = HTTPAdapter(max_retries=retry_strategy)
         session.mount("http://", adapter)
@@ -131,7 +131,7 @@ class DOAJAPI:
                 params['api_key'] = self.api_key
 
             logger.debug(f"DOAJ search by DOI: {doi}")
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, params=params, timeout=(3, 8))
 
             if response.status_code == 429:
                 self.rate_limiter.record_error()
@@ -144,20 +144,25 @@ class DOAJAPI:
             self.rate_limiter.record_success()
             data = response.json()
 
-            # Parse results
-            results = data.get('results', [])
-            if results:
-                article = results[0]
-                pdf_url = article.get('bibliographic', {}).get('fulltext_url')
-
-                if pdf_url:
-                    return PDFSourceResult(
-                        url=pdf_url,
-                        source='doaj',
-                        repository='DOAJ',
-                        license=article.get('bibliographic', {}).get('license'),
-                        confidence=0.9
-                    )
+            for article in data.get('results', []):
+                bibjson = article.get('bibjson')
+                if bibjson is None:
+                    metadata = article.get('bibliographic', {})
+                    urls = [metadata.get('fulltext_url')]
+                else:
+                    metadata = bibjson
+                    identifiers = bibjson.get('identifier', [])
+                    if not any(item.get('type') == 'doi'
+                               and item.get('id', '').casefold() == doi for item in identifiers):
+                        continue
+                    urls = [link.get('url') for link in bibjson.get('link', [])
+                            if link.get('type') == 'fulltext']
+                for url in urls:
+                    if url and url.startswith(('https://', 'http://')):
+                        return PDFSourceResult(
+                            url=url, source='doaj', repository='DOAJ',
+                            license=metadata.get('license'), confidence=0.9,
+                        )
 
         except requests.exceptions.RequestException as e:
             logger.error(f"DOAJ request error: {e}")
@@ -194,7 +199,7 @@ class DOAJAPI:
                 params['api_key'] = self.api_key
 
             logger.debug(f"DOAJ metadata search: {query}")
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, params=params, timeout=(3, 8))
 
             if response.status_code != 200:
                 return []
@@ -223,9 +228,9 @@ class DOAJAPI:
     def search_article(self, identifier: str) -> Optional[PDFSourceResult]:
         """Unified search method for compatibility with OA classifier"""
         # Handle Literature objects
-        if hasattr(identifier, 'doi') and identifier.doi:
+        if not isinstance(identifier, str) and getattr(identifier, 'doi', None):
             return self.search_by_doi(identifier.doi.strip())
-        elif hasattr(identifier, 'title') and identifier.title:
+        elif not isinstance(identifier, str) and getattr(identifier, 'title', None):
             return self.search_by_metadata(identifier.title.strip(), [])
         # Handle string identifiers
         if isinstance(identifier, str):
@@ -277,9 +282,9 @@ class EuropePMCAPI:
         """Setup session with retries"""
         session = requests.Session()
         retry_strategy = Retry(
-            total=3,
-            backoff_factor=1,
-            status_forcelist=[429, 500, 502, 503, 504]
+            total=1,
+            status_forcelist=[500, 502, 503, 504],
+            respect_retry_after_header=False
         )
         adapter = HTTPAdapter(max_retries=retry_strategy)
         session.mount("http://", adapter)
@@ -307,28 +312,13 @@ class EuropePMCAPI:
             }
 
             logger.debug(f"Europe PMC search by DOI: {doi}")
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, params=params, timeout=(3, 8))
 
             if response.status_code != 200:
                 return None
 
             data = response.json()
-            result_list = data.get('resultList', {}).get('result', [])
-
-            if result_list:
-                article = result_list[0]
-                # Check for open access
-                if article.get('isOpenAccess') == 'Y':
-                    pdf_url = article.get('fullTextUrlList', {}).get('fullTextUrl', [{}])[0].get('url')
-
-                    if pdf_url:
-                        return PDFSourceResult(
-                            url=f"https://europepmc.org/articles/{pdf_url}",
-                            source='europmc',
-                            repository='Europe PMC',
-                            license=article.get('license'),
-                            confidence=0.95
-                        )
+            return self._find_pdf(data, "doi", doi)
 
         except Exception as e:
             logger.error(f"Europe PMC search error: {e}")
@@ -351,31 +341,33 @@ class EuropePMCAPI:
             }
 
             logger.debug(f"Europe PMC search by PMID: {pmid}")
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, params=params, timeout=(3, 8))
 
             if response.status_code != 200:
                 return None
 
             data = response.json()
-            result_list = data.get('resultList', {}).get('result', [])
-
-            if result_list:
-                article = result_list[0]
-                if article.get('isOpenAccess') == 'Y':
-                    pdf_url = article.get('fullTextUrlList', {}).get('fullTextUrl', [{}])[0].get('url')
-
-                    if pdf_url:
-                        return PDFSourceResult(
-                            url=f"https://europepmc.org/articles/{pdf_url}",
-                            source='europmc',
-                            repository='Europe PMC',
-                            license=article.get('license'),
-                            confidence=0.95
-                        )
+            return self._find_pdf(data, "pmid", pmid)
 
         except Exception as e:
             logger.error(f"Europe PMC PMID search error: {e}")
 
+        return None
+
+    def _find_pdf(self, data: dict, field: str, identifier: str) -> Optional[PDFSourceResult]:
+        for article in data.get('resultList', {}).get('result', []):
+            if str(article.get(field, '')).casefold() != identifier.casefold():
+                continue
+            if article.get('isOpenAccess') != 'Y':
+                continue
+            for link in article.get('fullTextUrlList', {}).get('fullTextUrl', []):
+                url = link.get('url') or ''
+                if (link.get('documentStyle') == 'pdf' and link.get('availabilityCode') == 'F'
+                        and url.startswith(('https://', 'http://'))):
+                    return PDFSourceResult(
+                        url=url, source='europmc', repository='Europe PMC',
+                        license=article.get('license'), confidence=0.95,
+                    )
         return None
 
     def search_article(self, identifier: str) -> Optional[PDFSourceResult]:
