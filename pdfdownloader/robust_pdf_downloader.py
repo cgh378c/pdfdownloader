@@ -1374,7 +1374,16 @@ class RobustUnifiedPDFDownloader:
             'skip_download': False
         }
 
-    def _download_with_chunking(self, pdf_url: str, pdf_path: str, literature: Literature, base_timeout: int, attempt: int, max_retries: int, retry_delay: float) -> bool:
+    def _should_skip_pdf_response(self, response, pdf_url: str) -> bool:
+        if response.status_code in (401, 403, 404, 410):
+            logging.warning("PDF 地址不可用 (HTTP %s): %s", response.status_code, pdf_url)
+            return True
+        if response.status_code in (200, 206) and "text/html" in response.headers.get("content-type", "").lower():
+            logging.warning("PDF 地址返回了 HTML: %s", pdf_url)
+            return True
+        return False
+
+    def _download_with_chunking(self, pdf_url: str, pdf_path: str, literature: Literature, base_timeout: int, attempt: int, max_retries: int, retry_delay: float) -> Optional[bool]:
         """
         使用分块下载和智能超时下载PDF文件
 
@@ -1388,7 +1397,7 @@ class RobustUnifiedPDFDownloader:
             retry_delay: 重试延迟
 
         Returns:
-            是否下载成功
+            True 表示成功，False 表示可以重试，None 表示该地址无需重试。
         """
         temp_path = None
         try:
@@ -1399,47 +1408,45 @@ class RobustUnifiedPDFDownloader:
 
             try:
                 # 尝试获取文件大小，使用GET请求并设置stream=True
-                get_response = self.session.get(pdf_url, timeout=10, stream=True, allow_redirects=True)
-                if get_response.status_code in [200, 206]:
-                    if "text/html" in get_response.headers.get("content-type", "").lower():
-                        get_response.close()
-                        logging.warning("PDF 地址返回了 HTML: %s", pdf_url)
-                        return False
-                    content_length = get_response.headers.get('content-length')
-                    if content_length:
-                        file_size = int(content_length)
-                        file_size_mb = file_size / (1024 * 1024)
+                with self.session.get(pdf_url, timeout=10, stream=True, allow_redirects=True) as get_response:
+                    if self._should_skip_pdf_response(get_response, pdf_url):
+                        return None
+                    if get_response.status_code in [200, 206]:
+                        content_length = get_response.headers.get('content-length')
+                        if content_length:
+                            file_size = int(content_length)
+                            file_size_mb = file_size / (1024 * 1024)
 
-                        # 使用自适应超时计算器
-                        dynamic_timeout = self._get_adaptive_timeout(file_size_mb)
+                            # 使用自适应超时计算器
+                            dynamic_timeout = self._get_adaptive_timeout(file_size_mb)
 
-                        # 记录网络质量
-                        self.network_monitor.record_request(10, success=True)
+                            # 记录网络质量
+                            self.network_monitor.record_request(10, success=True)
 
-                        logging.info(f"文件大小: {file_size_mb:.1f}MB, 自适应超时: {dynamic_timeout:.1f}秒, 网络质量: {self.network_monitor.get_network_quality()}")
+                            logging.info(f"文件大小: {file_size_mb:.1f}MB, 自适应超时: {dynamic_timeout:.1f}秒, 网络质量: {self.network_monitor.get_network_quality()}")
 
-                    # 如果是200状态且文件较大，直接下载
-                    if get_response.status_code == 200 and file_size > 5 * 1024 * 1024:  # 大于5MB
-                        logging.info("大文件(>5MB)，使用直接下载")
-                        # 清理目标文件
-                        if os.path.exists(pdf_path):
-                            try:
-                                os.remove(pdf_path)
-                            except:
-                                pass
+                        # 如果是200状态且文件较大，直接下载
+                        if get_response.status_code == 200 and file_size > 5 * 1024 * 1024:  # 大于5MB
+                            logging.info("大文件(>5MB)，使用直接下载")
+                            # 清理目标文件
+                            if os.path.exists(pdf_path):
+                                try:
+                                    os.remove(pdf_path)
+                                except:
+                                    pass
 
-                        os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
+                            os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
 
-                        with open(pdf_path, 'wb') as f:
-                            for chunk in get_response.iter_content(chunk_size=8192):
-                                if chunk:
-                                    f.write(chunk)
+                            with open(pdf_path, 'wb') as f:
+                                for chunk in get_response.iter_content(chunk_size=8192):
+                                    if chunk:
+                                        f.write(chunk)
 
-                        literature.pdf_downloaded = True
-                        literature.pdf_path = pdf_path
-                        literature.pdf_url = pdf_url
-                        logging.info(f"PDF大文件直接下载成功: {pdf_path}")
-                        return True
+                            literature.pdf_downloaded = True
+                            literature.pdf_path = pdf_path
+                            literature.pdf_url = pdf_url
+                            logging.info(f"PDF大文件直接下载成功: {pdf_path}")
+                            return True
 
             except Exception as e:
                 # GET请求失败，记录网络质量并继续尝试分块下载
@@ -1492,6 +1499,7 @@ class RobustUnifiedPDFDownloader:
             max_chunk_attempts = 5  # 增加重试次数
             last_success_bytes = downloaded
 
+            skip_source = False
             with open(temp_path, 'wb') as f:
                 while True:
                     # 检查是否达到最大重试次数
@@ -1549,6 +1557,10 @@ class RobustUnifiedPDFDownloader:
                             allow_redirects=True  # 允许重定向
                         )
 
+                        skip_source = self._should_skip_pdf_response(response, pdf_url)
+                        if skip_source:
+                            response.close()
+                            break
                         if response.status_code == 206:  # Partial Content
                             for chunk in response.iter_content(chunk_size=current_chunk_size):
                                 if chunk:
@@ -1574,24 +1586,9 @@ class RobustUnifiedPDFDownloader:
                                 if chunk:
                                     f.write(chunk)
                                     downloaded += len(chunk)
-                        elif response.status_code == 403:
-                            # 403错误，记录网站失败
-                            logging.warning(f"403错误，访问被拒绝: {pdf_url}")
-                            if os.path.exists(temp_path):
-                                try:
-                                    os.remove(temp_path)
-                                except:
-                                    pass
-                            return False
                         elif response.status_code == 405:
-                            # 405 Method Not Allowed，尝试直接下载
-                            logging.warning(f"405错误，尝试直接下载: {pdf_url}")
-                            if os.path.exists(temp_path):
-                                try:
-                                    os.remove(temp_path)
-                                except:
-                                    pass
-                            return self._download_simple(pdf_url, pdf_path, literature, base_timeout)
+                            response.close()
+                            break
                         else:
                             logging.warning(f"下载失败，状态码: {response.status_code}")
                             if os.path.exists(temp_path):
@@ -1635,6 +1632,15 @@ class RobustUnifiedPDFDownloader:
                         if elapsed > dynamic_timeout:
                             break
 
+            if skip_source:
+                os.remove(temp_path)
+                return None
+
+            if response.status_code == 405:
+                os.remove(temp_path)
+                logging.warning("分块请求返回 HTTP 405，尝试直接下载: %s", pdf_url)
+                return self._download_simple(pdf_url, pdf_path, literature, base_timeout)
+
             # 下载成功，重命名临时文件
             if os.path.exists(temp_path):
                 # 再次检查并清理目标文件
@@ -1666,7 +1672,7 @@ class RobustUnifiedPDFDownloader:
                     pass
             return False
 
-    def _download_simple(self, pdf_url: str, pdf_path: str, literature: Literature, timeout: int) -> bool:
+    def _download_simple(self, pdf_url: str, pdf_path: str, literature: Literature, timeout: int) -> Optional[bool]:
         """
         简单下载方法，用于处理405错误等无法使用分块下载的情况
 
@@ -1677,36 +1683,38 @@ class RobustUnifiedPDFDownloader:
             timeout: 超时时间
 
         Returns:
-            是否下载成功
+            True 表示成功，False 表示可以重试，None 表示该地址无需重试。
         """
         try:
             logging.info(f"尝试简单下载: {pdf_url}")
             self._rate_limit_wait()
 
-            response = self.session.get(pdf_url, timeout=timeout, stream=True, allow_redirects=True)
-            if response.status_code == 200:
-                # 清理目标文件
-                if os.path.exists(pdf_path):
-                    try:
-                        os.remove(pdf_path)
-                    except:
-                        pass
+            with self.session.get(pdf_url, timeout=timeout, stream=True, allow_redirects=True) as response:
+                if self._should_skip_pdf_response(response, pdf_url):
+                    return None
+                if response.status_code == 200:
+                    # 清理目标文件
+                    if os.path.exists(pdf_path):
+                        try:
+                            os.remove(pdf_path)
+                        except:
+                            pass
 
-                os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
+                    os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
 
-                with open(pdf_path, 'wb') as f:
-                    for chunk in response.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
+                    with open(pdf_path, 'wb') as f:
+                        for chunk in response.iter_content(chunk_size=8192):
+                            if chunk:
+                                f.write(chunk)
 
-                literature.pdf_downloaded = True
-                literature.pdf_path = pdf_path
-                literature.pdf_url = pdf_url
-                logging.info(f"PDF简单下载成功: {pdf_path}")
-                return True
-            else:
-                logging.warning(f"简单下载失败，状态码: {response.status_code}")
-                return False
+                    literature.pdf_downloaded = True
+                    literature.pdf_path = pdf_path
+                    literature.pdf_url = pdf_url
+                    logging.info(f"PDF简单下载成功: {pdf_path}")
+                    return True
+                else:
+                    logging.warning(f"简单下载失败，状态码: {response.status_code}")
+                    return False
         except Exception as e:
             logging.error(f"简单下载失败: {e}")
             return False
@@ -1750,6 +1758,8 @@ class RobustUnifiedPDFDownloader:
 
                 # 分块下载实现
                 success = self._download_with_chunking(pdf_url, pdf_path, literature, base_timeout, attempt, max_retries, retry_delay)
+                if success is None:
+                    return False
                 if success:
                     literature.pdf_downloaded = True
                     literature.pdf_path = pdf_path
