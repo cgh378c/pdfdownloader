@@ -88,6 +88,7 @@ class Literature:
     is_open_access: bool = False
     oa_status: str = "unknown"
     oa_sources: Optional[List[str]] = None
+    pmcid: Optional[str] = None
 
     def to_dict(self) -> Dict:
         """转换为字典格式"""
@@ -99,6 +100,7 @@ class Literature:
             "journal": self.journal,
             "doi": self.doi,
             "pmid": self.pmid,
+            "pmcid": self.pmcid,
             "semantic_scholar_id": self.semantic_scholar_id,
             "url": self.url,
             "keywords": self.keywords,
@@ -447,15 +449,12 @@ class PubMedSearcher(BaseLiteratureSearcher):
                         elif year:
                             publication_date = year
 
-            # 提取DOI
-            doi = ""
-            article_ids = raw_data.find("PubmedData").find("ArticleIdList") if raw_data.find("PubmedData") is not None else None
-            if article_ids is not None:
-                for article_id in article_ids.findall("ArticleId"):
-                    id_type = article_id.get("IdType", "")
-                    if id_type.lower() == "doi" and article_id.text:
-                        doi = article_id.text
-                        break
+            # DOI 与 PMCID 来自 PubMed 的 ArticleIdList。
+            identifiers = {
+                item.get("IdType", "").lower(): item.text.strip()
+                for item in raw_data.findall("PubmedData/ArticleIdList/ArticleId")
+                if item.text and item.text.strip()
+            }
 
             # 提取PMID
             pmid_elem = medline_citation.find("PMID")
@@ -475,7 +474,8 @@ class PubMedSearcher(BaseLiteratureSearcher):
                 abstract=abstract,
                 publication_date=publication_date,
                 journal=journal,
-                doi=doi if doi else None,
+                doi=identifiers.get("doi"),
+                pmcid=identifiers.get("pmc"),
                 pmid=pmid if pmid else None,
                 keywords=keywords if keywords else None,
                 source="PubMed"

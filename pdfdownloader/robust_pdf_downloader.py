@@ -19,6 +19,7 @@ import logging
 import requests
 import re
 import json
+import xml.etree.ElementTree as ET
 import importlib.util
 import threading
 from collections import deque
@@ -95,6 +96,7 @@ class Literature:
     is_open_access: bool = False
     oa_status: str = "unknown"
     oa_sources: Optional[List[str]] = None
+    pmcid: Optional[str] = None
 
     def to_dict(self) -> Dict:
         """转换为字典格式"""
@@ -106,6 +108,7 @@ class Literature:
             "journal": self.journal,
             "doi": self.doi,
             "pmid": self.pmid,
+            "pmcid": self.pmcid,
             "semantic_scholar_id": self.semantic_scholar_id,
             "url": self.url,
             "keywords": self.keywords,
@@ -635,21 +638,6 @@ class RobustUnifiedPDFDownloader:
             literature.oa_sources = oa_sources
             return "open_access"
 
-        # 方法2：检查PubMed Central免费全文
-        if literature.pmid and literature.source == "PubMed":
-            try:
-                self._rate_limit_wait()
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    literature.is_open_access = True
-                    literature.oa_status = "open_access"
-                    oa_sources.append("pubmed_central")
-                    literature.oa_sources = oa_sources
-                    return "open_access"
-            except:
-                pass
-
         # 方法3：通过Unpaywall API检查
         if check_unpaywall and literature.doi:
             try:
@@ -727,21 +715,6 @@ class RobustUnifiedPDFDownloader:
             oa_sources.append("semantic_scholar")
             literature.oa_sources = oa_sources
             return "open_access"
-
-        # 方法2：检查PubMed Central免费全文
-        if literature.pmid and literature.source == "PubMed":
-            try:
-                self._rate_limit_wait()
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    literature.is_open_access = True
-                    literature.oa_status = "open_access"
-                    oa_sources.append("pubmed_central")
-                    literature.oa_sources = oa_sources
-                    return "open_access"
-            except:
-                pass
 
         # 方法3：通过Unpaywall API检查
         if check_unpaywall and literature.doi:
@@ -1205,7 +1178,45 @@ class RobustUnifiedPDFDownloader:
             query = urlencode({"id": doi, "type": "printable"})
             yield "plos_one", f"https://journals.plos.org/plosone/article/file?{query}", 1.0
 
+        pmc_url = self._pmc_pdf_url(literature)
+        if pmc_url:
+            yield "pubmed_central", pmc_url, 0.9
+
         yield from self._enhanced_alternative_search(literature)
+
+    def _pmc_pdf_url(self, literature: Literature) -> Optional[str]:
+        """Find the latest available PDF in NCBI's public PMC cloud dataset."""
+        pmcid = (getattr(literature, "pmcid", None) or "").strip().upper()
+        if not re.fullmatch(r"PMC[0-9]+", pmcid):
+            return None
+
+        bucket = "https://pmc-oa-opendata.s3.amazonaws.com"
+        params = {"list-type": "2", "prefix": f"{pmcid}."}
+        pdf_key = re.compile(rf"{pmcid}\.([0-9]+)/{pmcid}\.\1\.pdf")
+        latest = None
+        try:
+            while True:
+                self._rate_limit_wait()
+                with self.session.get(bucket, params=params, timeout=10) as response:
+                    response.raise_for_status()
+                    listing = ET.fromstring(response.content)
+                for item in listing.findall("{*}Contents/{*}Key"):
+                    match = pdf_key.fullmatch(item.text or "")
+                    if match:
+                        candidate = (int(match[1]), match[0])
+                        if latest is None or candidate > latest:
+                            latest = candidate
+                token = listing.findtext("{*}NextContinuationToken")
+                if not token:
+                    break
+                params["continuation-token"] = token
+        except (requests.exceptions.RequestException, ET.ParseError) as error:
+            logging.warning("无法读取 PMC PDF 清单 (%s): %s", pmcid, type(error).__name__)
+            return None
+
+        if latest:
+            return f"{bucket}/{latest[1]}"
+        return None
 
     def _enhanced_alternative_search(self, literature: Literature):
         """增强的替代PDF源搜索，带优先级排序和URL验证"""
@@ -1230,12 +1241,6 @@ class RobustUnifiedPDFDownloader:
                     alt_sources.append(("europmc", pmc_result, 0.8))
             except Exception as e:
                 logging.warning(f"Europe PMC搜索失败: {e}")
-
-        # 3. PubMed Central - 直接检查
-        if literature.pmid:
-            pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-            if self._is_valid_pdf_url(pmc_url):
-                alt_sources.append(("pubmed_central", pmc_url, 0.9))
 
         # 4. Semantic Scholar OA URL
         if literature.open_access_pdf_url and self._is_valid_pdf_url(literature.open_access_pdf_url):
@@ -1855,11 +1860,9 @@ class RobustUnifiedPDFDownloader:
         if literature.open_access_pdf_url and self._is_valid_pdf_url(literature.open_access_pdf_url):
             sources.append(("semantic_scholar", literature.open_access_pdf_url, 0.95))
 
-        # 2. PubMed Central
-        if literature.pmid:
-            pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-            if self._is_valid_pdf_url(pmc_url):
-                sources.append(("pubmed_central", pmc_url, 0.9))
+        pmc_url = self._pmc_pdf_url(literature)
+        if pmc_url:
+            sources.append(("pubmed_central", pmc_url, 0.9))
 
         # 3. DOAJ
         if self.doaj_api and literature.doi:
@@ -1945,12 +1948,9 @@ class RobustUnifiedPDFDownloader:
     def _try_cell_com_fallback(self, pdf_url: str, literature: Literature) -> bool:
         """处理Cell.com的403错误"""
         try:
-            # 方案1：尝试通过PubMed Central获取
-            if literature.pmid:
-                pmc_url = f"https://www.ncbi.nlm.nih.gov/pmc/articles/PMC{literature.pmid}/"
-                response = self.session.head(pmc_url, timeout=15, allow_redirects=True)
-                if response.status_code == 200 and 'pmc/articles' in response.url:
-                    return self._download_direct_pdf(pmc_url, literature)
+            pmc_url = self._pmc_pdf_url(literature)
+            if pmc_url and self._download_direct_pdf(pmc_url, literature):
+                return True
 
             # 方案2：尝试通过Europe PMC获取
             if self.europe_pmc_api:
