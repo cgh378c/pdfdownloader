@@ -23,7 +23,11 @@ import xml.etree.ElementTree as ET
 import importlib.util
 import threading
 from collections import deque
+from shutil import copyfileobj
+from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
+from urllib.request import Request, urlopen
 
 # 配置日志
 logging.basicConfig(
@@ -1183,21 +1187,27 @@ class RobustUnifiedPDFDownloader:
             yield "pubmed_central", pmc_url, 0.9
 
         if re.fullmatch(r"10\.1002/14651858\.cd[0-9]+\.pub[0-9]+", doi):
-            yield from self._griffith_pdf_sources(doi)
+            yield from self._dspace_pdf_sources(
+                doi, "acu", "https://acuresearchbank.acu.edu.au/server/api"
+            )
+            yield from self._dspace_pdf_sources(
+                doi, "griffith", "https://research-repository.griffith.edu.au/server/api",
+                require_single_pdf=True,
+            )
 
         yield from self._enhanced_alternative_search(literature)
 
-    def _griffith_pdf_sources(self, doi: str):
-        """Find public PDFs attached to the exact review DOI in Griffith Research Online."""
-        api = "https://research-repository.griffith.edu.au/server/api"
+    def _dspace_pdf_sources(self, doi: str, source: str, api: str, *, require_single_pdf: bool = False):
+        """Find original-bundle PDF candidates attached to the exact review DOI."""
 
         def get_json(path, **params):
             self._rate_limit_wait()
-            with self.session.get(
-                f"{api}/{path}", params=params, headers={"Accept": "application/hal+json"}, timeout=10
-            ) as response:
-                response.raise_for_status()
-                return response.json()
+            url = f"{api}/{path}"
+            if params:
+                url = f"{url}?{urlencode(params)}"
+            request = Request(url, headers={"Accept": "application/hal+json"})
+            with urlopen(request, timeout=10) as response:
+                return json.load(response)
 
         try:
             listing = get_json("discover/search/objects", query=f'"{doi}"', size=5)
@@ -1217,12 +1227,14 @@ class RobustUnifiedPDFDownloader:
                         file for file in files.get("_embedded", {}).get("bitstreams", [])
                         if file.get("name", "").lower().endswith(".pdf")
                     ]
-                    if len(pdfs) == 1:
-                        yield "griffith", f"{api}/core/bitstreams/{pdfs[0]['uuid']}/content", 0.8
-        except requests.exceptions.HTTPError as error:
-            logging.warning("无法读取 Griffith PDF 清单 (%s): HTTP %s", doi, error.response.status_code)
-        except (requests.exceptions.RequestException, ValueError, KeyError, TypeError, AttributeError) as error:
-            logging.warning("无法读取 Griffith PDF 清单 (%s): %s", doi, type(error).__name__)
+                    if require_single_pdf and len(pdfs) != 1:
+                        continue
+                    for pdf in pdfs:
+                        yield source, f"{api}/core/bitstreams/{pdf['uuid']}/content", 0.8
+        except HTTPError as error:
+            logging.warning("无法读取 %s PDF 清单 (%s): HTTP %s", source, doi, error.code)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            logging.warning("无法读取 %s PDF 清单 (%s): %s", source, doi, type(error).__name__)
 
     def _pmc_pdf_url(self, literature: Literature) -> Optional[str]:
         """Find the latest available PDF in NCBI's public PMC cloud dataset."""
@@ -1719,6 +1731,38 @@ class RobustUnifiedPDFDownloader:
             logging.error(f"简单下载失败: {e}")
             return False
 
+    def _download_acu_pdf(self, pdf_url: str, pdf_path: str) -> Optional[bool]:
+        """Stream the public ACU bitstream to disk and validate it before publishing the file."""
+        temp_path = None
+        try:
+            with urlopen(pdf_url, timeout=20) as response:
+                header = response.read(8)
+                if not header.startswith(b"%PDF-"):
+                    logging.warning("ACU 地址未返回有效 PDF: %s", pdf_url)
+                    return None
+
+                directory = os.path.dirname(pdf_path)
+                os.makedirs(directory, exist_ok=True)
+                with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as output:
+                    temp_path = output.name
+                    output.write(header)
+                    copyfileobj(response, output)
+                    content_length = response.headers.get("Content-Length")
+                    if content_length and output.tell() != int(content_length):
+                        logging.warning("ACU PDF 下载不完整: %s", pdf_url)
+                        return None
+            os.replace(temp_path, pdf_path)
+            temp_path = None
+            return True
+        except HTTPError as error:
+            logging.warning("ACU PDF 地址不可用 (HTTP %s): %s", error.code, pdf_url)
+        except (OSError, ValueError) as error:
+            logging.warning("ACU PDF 下载失败 (%s): %s", type(error).__name__, pdf_url)
+        finally:
+            if temp_path is not None:
+                os.unlink(temp_path)
+        return None
+
     def _download_direct_pdf(self, pdf_url: str, literature: Literature) -> bool:
         """
         直接下载PDF文件（支持分块下载和动态超时）
@@ -1757,7 +1801,12 @@ class RobustUnifiedPDFDownloader:
                 pdf_path = os.path.join(self.download_dir, pdf_filename)
 
                 # 分块下载实现
-                success = self._download_with_chunking(pdf_url, pdf_path, literature, base_timeout, attempt, max_retries, retry_delay)
+                if urlparse(pdf_url).hostname == "acuresearchbank.acu.edu.au":
+                    success = self._download_acu_pdf(pdf_url, pdf_path)
+                else:
+                    success = self._download_with_chunking(
+                        pdf_url, pdf_path, literature, base_timeout, attempt, max_retries, retry_delay
+                    )
                 if success is None:
                     return False
                 if success:
