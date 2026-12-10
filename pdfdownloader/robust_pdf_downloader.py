@@ -1395,341 +1395,134 @@ class RobustUnifiedPDFDownloader:
             return True
         return False
 
-    def _download_with_chunking(self, pdf_url: str, pdf_path: str, literature: Literature, base_timeout: int, attempt: int, max_retries: int, retry_delay: float) -> Optional[bool]:
-        """
-        使用分块下载和智能超时下载PDF文件
+    @staticmethod
+    def _write_full_response(response, output):
+        """A 200 response starts at byte zero even when sent in reply to Range."""
+        output.seek(0)
+        output.truncate()
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            output.write(chunk)
+        length = response.headers.get("content-length")
+        # requests decodes compressed bodies; Content-Length counts encoded bytes.
+        encoding = response.headers.get("content-encoding", "identity").lower()
+        if encoding == "identity" and length is not None and output.tell() != int(length):
+            raise ValueError("Incomplete PDF response")
 
-        Args:
-            pdf_url: PDF URL
-            pdf_path: 保存路径
-            literature: 文献对象
-            base_timeout: 基础超时时间（将被自适应调整）
-            attempt: 当前重试次数
-            max_retries: 最大重试次数
-            retry_delay: 重试延迟
-
-        Returns:
-            True 表示成功，False 表示可以重试，None 表示该地址无需重试。
-        """
-        temp_path = None
+    def _stream_pdf(self, pdf_url, output, literature, base_timeout, retry_delay):
+        headers = {"Accept-Encoding": "identity"}
+        timeout = self._get_adaptive_timeout(0)
         try:
-            # 首先获取文件大小（使用智能超时）
-            file_size = 0
-            file_size_mb = 0
-            dynamic_timeout = self._get_adaptive_timeout(0)  # 使用自适应超时
+            with self.session.get(pdf_url, headers=headers, timeout=10, stream=True,
+                                  allow_redirects=True) as probe:
+                if self._should_skip_pdf_response(probe, pdf_url):
+                    return None
+                if probe.status_code == 200:
+                    size = int(probe.headers.get("content-length") or 0)
+                    timeout = self._get_adaptive_timeout(size / (1024 * 1024))
+                    self.network_monitor.record_request(10, success=True)
+                    if size > 5 * 1024 * 1024:
+                        self._write_full_response(probe, output)
+                        return True
+        except requests.RequestException:
+            self.network_monitor.record_request(10, success=False)
 
+        deadline = time.monotonic() + timeout
+        total = None
+        failures = 0
+        validator = None
+        while time.monotonic() < deadline:
+            start = output.tell()
+            end = start + 1024 * 1024 - 1
+            headers["Range"] = f"bytes={start}-{end}"
+            if validator:
+                headers["If-Range"] = validator
+            response = None
             try:
-                # 尝试获取文件大小，使用GET请求并设置stream=True
-                with self.session.get(pdf_url, timeout=10, stream=True, allow_redirects=True) as get_response:
-                    if self._should_skip_pdf_response(get_response, pdf_url):
-                        return None
-                    if get_response.status_code in [200, 206]:
-                        content_length = get_response.headers.get('content-length')
-                        if content_length:
-                            file_size = int(content_length)
-                            file_size_mb = file_size / (1024 * 1024)
-
-                            # 使用自适应超时计算器
-                            dynamic_timeout = self._get_adaptive_timeout(file_size_mb)
-
-                            # 记录网络质量
-                            self.network_monitor.record_request(10, success=True)
-
-                            logging.info(f"文件大小: {file_size_mb:.1f}MB, 自适应超时: {dynamic_timeout:.1f}秒, 网络质量: {self.network_monitor.get_network_quality()}")
-
-                        # 如果是200状态且文件较大，直接下载
-                        if get_response.status_code == 200 and file_size > 5 * 1024 * 1024:  # 大于5MB
-                            logging.info("大文件(>5MB)，使用直接下载")
-                            # 清理目标文件
-                            if os.path.exists(pdf_path):
-                                try:
-                                    os.remove(pdf_path)
-                                except:
-                                    pass
-
-                            os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
-
-                            with open(pdf_path, 'wb') as f:
-                                for chunk in get_response.iter_content(chunk_size=8192):
-                                    if chunk:
-                                        f.write(chunk)
-
-                            literature.pdf_downloaded = True
-                            literature.pdf_path = pdf_path
-                            literature.pdf_url = pdf_url
-                            logging.info(f"PDF大文件直接下载成功: {pdf_path}")
-                            return True
-
-            except Exception as e:
-                # GET请求失败，记录网络质量并继续尝试分块下载
-                self.network_monitor.record_request(10, success=False)
-                logging.debug(f"获取文件大小失败，尝试分块下载: {e}")
-
-            # 分块下载
-            chunk_size = 1024 * 1024  # 1MB per chunk
-            downloaded = 0
-            start_time = time.time()
-
-            # 创建临时文件
-            temp_path = pdf_path + '.tmp'
-
-            # 清理可能存在的临时文件和目标文件（修复文件访问冲突）
-            if os.path.exists(temp_path):
-                try:
-                    os.remove(temp_path)
-                except Exception as e:
-                    logging.debug(f"无法删除临时文件 {temp_path}: {e}")
-                    # 尝试重命名临时文件而不是删除
-                    try:
-                        import uuid
-                        backup_path = temp_path + '.' + str(uuid.uuid4()) + '.bak'
-                        os.rename(temp_path, backup_path)
-                        logging.debug(f"临时文件重命名为: {backup_path}")
-                    except:
-                        pass
-
-            # 清理目标文件（如果存在）
-            if os.path.exists(pdf_path):
-                try:
-                    os.remove(pdf_path)
-                except Exception as e:
-                    logging.debug(f"无法删除目标文件 {pdf_path}: {e}")
-                    # 尝试重命名目标文件
-                    try:
-                        import uuid
-                        backup_path = pdf_path + '.' + str(uuid.uuid4()) + '.bak'
-                        os.rename(pdf_path, backup_path)
-                        logging.debug(f"目标文件重命名为: {backup_path}")
-                    except:
-                        pass
-
-            # 确保目标目录存在
-            os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
-
-            # 智能重试机制用于分块下载
-            chunk_attempt = 0
-            max_chunk_attempts = 5  # 增加重试次数
-            last_success_bytes = downloaded
-
-            skip_source = False
-            with open(temp_path, 'wb') as f:
-                while True:
-                    # 检查是否达到最大重试次数
-                    if chunk_attempt >= max_chunk_attempts:
-                        logging.warning(f"分块下载达到最大重试次数")
-                        if os.path.exists(temp_path):
-                            try:
-                                os.remove(temp_path)
-                            except:
-                                pass
-                        return False
-
-                    # 智能检测：如果连续多次没有进展，调整策略
-                    if chunk_attempt > 0 and downloaded == last_success_bytes:
-                        # 没有进展，可能是网络问题
-                        network_quality = self.network_monitor.get_network_quality()
-                        if network_quality == 'low':
-                            # 网络质量差，增加延迟
-                            sleep(retry_delay * (2 ** chunk_attempt))
-                        else:
-                            # 网络质量正常，可能是服务器问题
-                            sleep(retry_delay * chunk_attempt)
-
-                    # 计算剩余超时时间（基于网络质量动态调整）
-                    elapsed = time.time() - start_time
-                    network_quality = self.network_monitor.get_network_quality()
-
-                    # 网络质量差时使用更长的超时
-                    if network_quality == 'low':
-                        adjusted_timeout = dynamic_timeout * 1.5
-                    elif network_quality == 'medium':
-                        adjusted_timeout = dynamic_timeout * 1.2
-                    else:
-                        adjusted_timeout = dynamic_timeout
-
-                    remaining_timeout = max(adjusted_timeout - elapsed, 15)
-
-                    # 设置Range头
-                    headers = {
-                        'Range': f'bytes={downloaded}-{downloaded + chunk_size - 1}'
-                    }
-
-                    # 根据网络质量调整块大小
-                    if network_quality == 'low':
-                        current_chunk_size = chunk_size // 2  # 网络差时减小块大小
-                    else:
-                        current_chunk_size = chunk_size
-
-                    try:
-                        response = self.session.get(
-                            pdf_url,
-                            headers=headers,
-                            timeout=min(remaining_timeout, 45),  # 增加单次请求超时
-                            stream=True,
-                            allow_redirects=True  # 允许重定向
-                        )
-
-                        skip_source = self._should_skip_pdf_response(response, pdf_url)
-                        if skip_source:
-                            response.close()
-                            break
-                        if response.status_code == 206:  # Partial Content
-                            for chunk in response.iter_content(chunk_size=current_chunk_size):
-                                if chunk:
-                                    f.write(chunk)
-                                    downloaded += len(chunk)
-
-                                    # 更新最后成功字节数
-                                    last_success_bytes = downloaded
-
-                                    # 检查超时
-                                    elapsed = time.time() - start_time
-                                    if elapsed > adjusted_timeout:
-                                        logging.warning(f"下载超时: {literature.title[:50]}...")
-                                        if os.path.exists(temp_path):
-                                            try:
-                                                os.remove(temp_path)
-                                            except:
-                                                pass
-                                        return False
-                        elif response.status_code == 200:
-                            # 服务器不支持分块，直接下载剩余内容
-                            for chunk in response.iter_content(chunk_size=current_chunk_size):
-                                if chunk:
-                                    f.write(chunk)
-                                    downloaded += len(chunk)
-                        elif response.status_code == 405:
-                            response.close()
-                            break
-                        else:
-                            logging.warning(f"下载失败，状态码: {response.status_code}")
-                            if os.path.exists(temp_path):
-                                try:
-                                    os.remove(temp_path)
-                                except:
-                                    pass
-                            return False
-
-                    except requests.exceptions.Timeout:
-                        logging.warning(f"分块下载超时，尝试重新连接...")
-                        chunk_attempt += 1
-                        if attempt < max_retries - 1:
-                            wait_time = retry_delay * (2 ** attempt)
-                            sleep(wait_time)
-                        continue
-                    except requests.exceptions.ConnectionError as e:
-                        logging.warning(f"连接错误，尝试 {chunk_attempt + 1}/{max_chunk_attempts}: {e}")
-                        chunk_attempt += 1
-                        if chunk_attempt < max_chunk_attempts:
-                            wait_time = retry_delay * chunk_attempt
-                            sleep(wait_time)
-                        continue
-                    except Exception as e:
-                        logging.error(f"分块下载错误: {e}")
-                        if os.path.exists(temp_path):
-                            try:
-                                os.remove(temp_path)
-                            except:
-                                pass
-                        return False
-
-                    # 检查是否下载完成
-                    if response.status_code == 200:
-                        break
-                    if file_size > 0 and downloaded >= file_size:
-                        break
-                    if file_size == 0:
-                        # 无法获取文件大小，基于超时判断
-                        elapsed = time.time() - start_time
-                        if elapsed > dynamic_timeout:
-                            break
-
-            if skip_source:
-                os.remove(temp_path)
-                return None
-
-            if response.status_code == 405:
-                os.remove(temp_path)
-                logging.warning("分块请求返回 HTTP 405，尝试直接下载: %s", pdf_url)
-                return self._download_simple(pdf_url, pdf_path, literature, base_timeout)
-
-            # 下载成功，重命名临时文件
-            if os.path.exists(temp_path):
-                # 再次检查并清理目标文件
-                if os.path.exists(pdf_path):
-                    try:
-                        os.remove(pdf_path)
-                    except:
-                        pass
-                try:
-                    os.rename(temp_path, pdf_path)
-                    literature.pdf_downloaded = True
-                    literature.pdf_path = pdf_path
-                    literature.pdf_url = pdf_url
-                    logging.info(f"PDF下载成功: {pdf_path}")
-                    return True
-                except Exception as e:
-                    logging.error(f"重命名临时文件失败: {e}")
-                    return False
-            else:
-                return False
-
-        except Exception as e:
-            logging.error(f"分块下载初始化失败: {e}")
-            # 清理临时文件
-            if temp_path and os.path.exists(temp_path):
-                try:
-                    os.remove(temp_path)
-                except:
-                    pass
-            return False
-
-    def _download_simple(self, pdf_url: str, pdf_path: str, literature: Literature, timeout: int) -> Optional[bool]:
-        """
-        简单下载方法，用于处理405错误等无法使用分块下载的情况
-
-        Args:
-            pdf_url: PDF URL
-            pdf_path: 保存路径
-            literature: 文献对象
-            timeout: 超时时间
-
-        Returns:
-            True 表示成功，False 表示可以重试，None 表示该地址无需重试。
-        """
-        try:
-            logging.info(f"尝试简单下载: {pdf_url}")
-            self._rate_limit_wait()
-
-            with self.session.get(pdf_url, timeout=timeout, stream=True, allow_redirects=True) as response:
+                response = self.session.get(pdf_url, headers=headers, timeout=min(timeout, 45),
+                                            stream=True, allow_redirects=True)
                 if self._should_skip_pdf_response(response, pdf_url):
                     return None
                 if response.status_code == 200:
-                    # 清理目标文件
-                    if os.path.exists(pdf_path):
-                        try:
-                            os.remove(pdf_path)
-                        except:
-                            pass
-
-                    os.makedirs(os.path.dirname(pdf_path), exist_ok=True)
-
-                    with open(pdf_path, 'wb') as f:
-                        for chunk in response.iter_content(chunk_size=8192):
-                            if chunk:
-                                f.write(chunk)
-
-                    literature.pdf_downloaded = True
-                    literature.pdf_path = pdf_path
-                    literature.pdf_url = pdf_url
-                    logging.info(f"PDF简单下载成功: {pdf_path}")
+                    self._write_full_response(response, output)
                     return True
-                else:
-                    logging.warning(f"简单下载失败，状态码: {response.status_code}")
+                if response.status_code == 405:
+                    break
+                if response.status_code != 206:
                     return False
-        except Exception as e:
-            logging.error(f"简单下载失败: {e}")
+                match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)",
+                                     response.headers.get("content-range", ""), re.I)
+                if not match or match[3] == "*" or response.headers.get("content-encoding", "identity").lower() != "identity":
+                    break  # Try an ordinary GET if the ranges cannot be assembled.
+                first, last, size = map(int, match.groups())
+                if first != start or not first <= last <= end or last >= size:
+                    return False
+                if total is not None and total != size:
+                    return False
+                total = size
+                etag = response.headers.get("etag")
+                current_validator = etag if etag and not etag.startswith("W/") else response.headers.get("last-modified")
+                if validator and current_validator and current_validator != validator:
+                    return False
+                validator = current_validator or validator
+                for chunk in response.iter_content(chunk_size=64 * 1024):
+                    output.write(chunk)
+                if output.tell() != last + 1:
+                    return False
+                if output.tell() == total:
+                    return True
+            except (requests.Timeout, requests.ConnectionError):
+                # Discard an interrupted range and retry from its original offset.
+                if response is not None and response.status_code == 200:
+                    start = 0
+                    total = validator = None
+                output.seek(start)
+                output.truncate()
+                failures += 1
+                if failures >= 5:
+                    return False
+                sleep(retry_delay * failures)
+            finally:
+                if response is not None:
+                    response.close()
+        else:
+            logging.warning("PDF download timed out: %s", literature.title)
             return False
+
+        self._rate_limit_wait()
+        with self.session.get(pdf_url, headers={"Accept-Encoding": "identity"}, timeout=base_timeout,
+                              stream=True, allow_redirects=True) as response:
+            if self._should_skip_pdf_response(response, pdf_url):
+                return None
+            if response.status_code != 200:
+                return False
+            self._write_full_response(response, output)
+            return True
+
+    def _download_with_chunking(self, pdf_url: str, pdf_path: str, literature: Literature,
+                                base_timeout: int, attempt: int, max_retries: int,
+                                retry_delay: float) -> Optional[bool]:
+        temp_path = None
+        try:
+            directory = os.path.dirname(pdf_path)
+            os.makedirs(directory, exist_ok=True)
+            with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as output:
+                temp_path = output.name
+                result = self._stream_pdf(pdf_url, output, literature, base_timeout, retry_delay)
+                if result is not True:
+                    return result
+                output.seek(0)
+                if output.read(5) != b"%PDF-":
+                    logging.warning("Invalid PDF header: %s", pdf_url)
+                    return None
+            os.replace(temp_path, pdf_path)
+            temp_path = None
+            return True
+        except (OSError, ValueError, requests.RequestException) as error:
+            logging.warning("PDF download failed: %s", error)
+            return False
+        finally:
+            if temp_path is not None:
+                os.unlink(temp_path)
 
     def _download_acu_pdf(self, pdf_url: str, pdf_path: str) -> Optional[bool]:
         """Stream the public ACU bitstream to disk and validate it before publishing the file."""
