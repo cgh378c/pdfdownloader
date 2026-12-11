@@ -19,6 +19,7 @@ import logging
 import requests
 import re
 import json
+from contextlib import contextmanager
 import xml.etree.ElementTree as ET
 import importlib.util
 import threading
@@ -267,6 +268,21 @@ class SmartTimeoutCalculator:
             return domain
         except:
             return url
+
+
+@contextmanager
+def _cache_write_lock(cache_file):
+    """Keep a stable lock inode when the JSON cache itself is replaced."""
+    with open(cache_file + ".lock", "a+b") as lock_file:
+        if os.name == "nt":
+            import msvcrt
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+        # Closing the descriptor releases the OS lock, including on process exit.
+        yield
 
 
 class RobustUnifiedPDFDownloader:
@@ -544,12 +560,19 @@ class RobustUnifiedPDFDownloader:
 
     def _load_cache(self):
         """加载PDF URL缓存"""
-        if os.path.exists(self.cache_file):
-            try:
-                with open(self.cache_file, 'r', encoding='utf-8') as f:
-                    self._url_cache = json.load(f)
-            except:
-                self._url_cache = {}
+        try:
+            self._url_cache = self._read_cache()
+        except OSError as error:
+            logging.warning("无法读取 PDF 来源缓存: %s", error)
+            self._url_cache = {}
+
+    def _read_cache(self):
+        try:
+            with open(self.cache_file, encoding="utf-8") as cache:
+                data = json.load(cache)
+                return data if isinstance(data, dict) else {}
+        except (FileNotFoundError, ValueError):
+            return {}
 
     def _save_cache(self):
         """保存PDF URL缓存"""
@@ -561,18 +584,25 @@ class RobustUnifiedPDFDownloader:
                 json.dump(self._url_cache, output, ensure_ascii=False, indent=2)
             os.replace(temp_path, self.cache_file)
             temp_path = None
-        except (OSError, ValueError, TypeError) as error:
-            logging.warning("无法保存 PDF 来源缓存: %s", error)
         finally:
             if temp_path is not None:
                 os.unlink(temp_path)
 
     def _publish_pdf(self, temp_path, pdf_path, pdf_url, literature):
         cache_key = str(literature.pmid or literature.doi or literature.title)
-        with self._publish_lock:
+        with self._publish_lock, _cache_write_lock(self.cache_file):
+            self._url_cache = self._read_cache()
+            # A crash between the PDF and JSON renames may omit the source,
+            # but must never attribute the new bytes to a previous download.
+            if cache_key in self._url_cache and self._url_cache[cache_key] != pdf_url:
+                del self._url_cache[cache_key]
+                self._save_cache()
             os.replace(temp_path, pdf_path)
             self._url_cache[cache_key] = pdf_url
-            self._save_cache()
+            try:
+                self._save_cache()
+            except OSError as error:
+                logging.warning("PDF 已保存，来源缓存更新失败: %s", error)
 
     def _get_optimal_rate_limit(self) -> float:
         """根据API密钥配置获取最优的速率限制"""
