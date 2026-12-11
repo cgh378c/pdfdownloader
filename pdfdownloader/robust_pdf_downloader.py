@@ -279,6 +279,9 @@ class RobustUnifiedPDFDownloader:
     3. OA分类：自动识别文献的开放获取状态
     """
 
+    # Only the final rename and cache update need to be ordered across threads.
+    _publish_lock = threading.Lock()
+
     def __init__(self, config: Dict = None):
         """
         初始化下载器
@@ -550,11 +553,26 @@ class RobustUnifiedPDFDownloader:
 
     def _save_cache(self):
         """保存PDF URL缓存"""
+        temp_path = None
         try:
-            with open(self.cache_file, 'w', encoding='utf-8') as f:
-                json.dump(self._url_cache, f, ensure_ascii=False, indent=2)
-        except:
-            pass
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(self.cache_file),
+                                    suffix=".part", delete=False) as output:
+                temp_path = output.name
+                json.dump(self._url_cache, output, ensure_ascii=False, indent=2)
+            os.replace(temp_path, self.cache_file)
+            temp_path = None
+        except (OSError, ValueError, TypeError) as error:
+            logging.warning("无法保存 PDF 来源缓存: %s", error)
+        finally:
+            if temp_path is not None:
+                os.unlink(temp_path)
+
+    def _publish_pdf(self, temp_path, pdf_path, pdf_url, literature):
+        cache_key = str(literature.pmid or literature.doi or literature.title)
+        with self._publish_lock:
+            os.replace(temp_path, pdf_path)
+            self._url_cache[cache_key] = pdf_url
+            self._save_cache()
 
     def _get_optimal_rate_limit(self) -> float:
         """根据API密钥配置获取最优的速率限制"""
@@ -1510,7 +1528,7 @@ class RobustUnifiedPDFDownloader:
         try:
             directory = os.path.dirname(pdf_path)
             os.makedirs(directory, exist_ok=True)
-            with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as output:
+            with NamedTemporaryFile(dir=directory, suffix=".part", delete=False) as output:
                 temp_path = output.name
                 result = self._stream_pdf(pdf_url, output, literature, base_timeout, retry_delay)
                 if result is not True:
@@ -1519,7 +1537,7 @@ class RobustUnifiedPDFDownloader:
                 if output.read(5) != b"%PDF-":
                     logging.warning("Invalid PDF header: %s", pdf_url)
                     return None
-            os.replace(temp_path, pdf_path)
+            self._publish_pdf(temp_path, pdf_path, pdf_url, literature)
             temp_path = None
             return True
         except (OSError, ValueError, requests.RequestException) as error:
@@ -1529,7 +1547,7 @@ class RobustUnifiedPDFDownloader:
             if temp_path is not None:
                 os.unlink(temp_path)
 
-    def _download_acu_pdf(self, pdf_url: str, pdf_path: str) -> Optional[bool]:
+    def _download_acu_pdf(self, pdf_url: str, pdf_path: str, literature: Literature) -> Optional[bool]:
         """Stream the public ACU bitstream to disk and validate it before publishing the file."""
         temp_path = None
         try:
@@ -1541,7 +1559,7 @@ class RobustUnifiedPDFDownloader:
 
                 directory = os.path.dirname(pdf_path)
                 os.makedirs(directory, exist_ok=True)
-                with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as output:
+                with NamedTemporaryFile(dir=directory, suffix=".part", delete=False) as output:
                     temp_path = output.name
                     output.write(header)
                     copyfileobj(response, output)
@@ -1549,7 +1567,7 @@ class RobustUnifiedPDFDownloader:
                     if content_length and output.tell() != int(content_length):
                         logging.warning("ACU PDF 下载不完整: %s", pdf_url)
                         return None
-            os.replace(temp_path, pdf_path)
+            self._publish_pdf(temp_path, pdf_path, pdf_url, literature)
             temp_path = None
             return True
         except HTTPError as error:
@@ -1600,7 +1618,7 @@ class RobustUnifiedPDFDownloader:
 
                 # 分块下载实现
                 if urlparse(pdf_url).hostname == "acuresearchbank.acu.edu.au":
-                    success = self._download_acu_pdf(pdf_url, pdf_path)
+                    success = self._download_acu_pdf(pdf_url, pdf_path, literature)
                 else:
                     success = self._download_with_chunking(
                         pdf_url, pdf_path, literature, base_timeout, attempt, max_retries, retry_delay
@@ -1611,11 +1629,6 @@ class RobustUnifiedPDFDownloader:
                     literature.pdf_downloaded = True
                     literature.pdf_path = pdf_path
                     literature.pdf_url = pdf_url
-
-                    # 保存到缓存
-                    cache_key = f"{literature.pmid or literature.doi or literature.title}"
-                    self._url_cache[cache_key] = pdf_url
-                    self._save_cache()
 
                     logging.info(f"PDF下载成功: {pdf_path}")
                     return True
