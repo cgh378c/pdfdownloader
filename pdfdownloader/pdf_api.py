@@ -15,11 +15,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 
-# 添加当前目录到路径
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Standalone callers also resolve siblings within this package.
+if not __package__:
+    package_dir = os.path.dirname(os.path.abspath(__file__))
+    __package__ = os.path.basename(package_dir)
+    sys.path.insert(0, os.path.dirname(package_dir))
 
-from robust_pdf_downloader import RobustUnifiedPDFDownloader
-from pdfdownloaderbase import Literature
+from .robust_pdf_downloader import RobustUnifiedPDFDownloader
+from .pdfdownloaderbase import Literature
+
 
 
 # ============== 自定义异常 ==============

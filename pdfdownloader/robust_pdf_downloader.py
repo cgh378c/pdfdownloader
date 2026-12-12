@@ -10,7 +10,6 @@
 """
 
 import os
-import sys
 import time
 from time import sleep
 from typing import Dict, List, Optional, Any
@@ -38,7 +37,10 @@ logging.basicConfig(
 
 # 导入RateLimiter类
 try:
-    from pdfdownloaderbase import RateLimiter, AdaptiveRateLimiter
+    if __package__:
+        from .pdfdownloaderbase import RateLimiter, AdaptiveRateLimiter
+    else:
+        from pdfdownloaderbase import RateLimiter, AdaptiveRateLimiter
     logging.info("成功导入pdfdownloaderbase.RateLimiter和AdaptiveRateLimiter")
 except ImportError as e:
     logging.warning(f"无法导入pdfdownloaderbase.RateLimiter: {e}")
@@ -362,14 +364,10 @@ class RobustUnifiedPDFDownloader:
 
     def _init_search_components(self):
         """初始化搜索相关组件"""
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-        # 导入必要的搜索功能
-        from pdfdownloaderbase import (
-            PubMedSearcher,
-            SemanticScholarSearcher,
-            LiteratureSearchGenerator
-        )
+        if __package__:
+            from .pdfdownloaderbase import PubMedSearcher, SemanticScholarSearcher, LiteratureSearchGenerator
+        else:
+            from pdfdownloaderbase import PubMedSearcher, SemanticScholarSearcher, LiteratureSearchGenerator
 
         self.pubmed_searcher = PubMedSearcher(
             api_key=self.config.get("ncbi_api_key")
@@ -1245,6 +1243,34 @@ class RobustUnifiedPDFDownloader:
 
         yield from self._enhanced_alternative_search(literature)
 
+    @staticmethod
+    def _acu_article_pdf(bitstream, item):
+        """Require a file-level indication of article text for ACU bitstreams."""
+        metadata = bitstream.get("metadata") or {}
+        labels = [entry.get("value", "") for field in ("dc.type", "dc.description", "dc.title")
+                  for entry in metadata.get(field, [])]
+        name = bitstream.get("name", "")
+        text = re.sub(r"[_-]+", " ", " ".join([name, *labels]).casefold())
+        if re.search(r"\b(supp(?:s|l|lement(?:al|ary|s)?)?|appendi(?:x|ces)|supporting|"
+                     r"additional|questionnaire|protocol|figure|table|dataset|attachment)\b", text):
+            return False
+        roles = {"article", "full text", "main article", "accepted manuscript",
+                 "author accepted manuscript", "published version", "version of record"}
+        if any(label.strip().casefold() in roles for label in labels):
+            return True
+
+        # Repository manuscript names may end with a shortened article title.
+        words = re.findall(r"[a-z0-9]+", name[:-4].casefold())
+        titles = item.get("metadata", {}).get("dc.title", [])
+        for title in titles:
+            parts = re.findall(r"[a-z0-9]+", title.get("value", "").casefold())
+            if parts and words == parts:
+                return True
+            if words and words[0] in {"am", "aam", "vor"}:
+                if any(words[-n:] == parts[:n] for n in range(6, min(len(parts), len(words)) + 1)):
+                    return True
+        return False
+
     def _dspace_pdf_sources(self, doi: str, source: str, api: str, *, require_single_pdf: bool = False):
         """Find original-bundle PDF candidates attached to the exact review DOI."""
 
@@ -1275,6 +1301,8 @@ class RobustUnifiedPDFDownloader:
                         file for file in files.get("_embedded", {}).get("bitstreams", [])
                         if file.get("name", "").lower().endswith(".pdf")
                     ]
+                    if source == "acu":
+                        pdfs = [file for file in pdfs if self._acu_article_pdf(file, item)]
                     if require_single_pdf and len(pdfs) != 1:
                         continue
                     for pdf in pdfs:
@@ -1513,10 +1541,12 @@ class RobustUnifiedPDFDownloader:
                     return False
                 total = size
                 etag = response.headers.get("etag")
-                current_validator = etag if etag and not etag.startswith("W/") else response.headers.get("last-modified")
-                if validator and current_validator and current_validator != validator:
-                    return False
-                validator = current_validator or validator
+                if start and etag != validator:
+                    break
+                if last + 1 < total and not (etag and re.fullmatch(r'"[^"]*"', etag)):
+                    # A later range cannot be tied to this representation.
+                    break
+                validator = etag
                 for chunk in response.iter_content(chunk_size=64 * 1024):
                     output.write(chunk)
                 if output.tell() != last + 1:
