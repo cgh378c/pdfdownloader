@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-09",
+  "sort": "relevance",
+  "retmax": 10,
+  "query": "(\"Spaced Retrieval Practice\"[TIAB] OR \"spaced repetition\"[TIAB] OR \"spaced learning\"[TIAB] OR \"spaced education\"[TIAB] OR \"distributed practice\"[TIAB] OR \"expanding retrieval\"[TIAB] OR \"Spaced Repetition\"[MeSH Terms]) AND (\"long-term retention\"[TIAB] OR \"long term retention\"[TIAB] OR \"knowledge retention\"[TIAB] OR \"retention of knowledge\"[TIAB] OR \"durable learning\"[TIAB] OR \"long-term memory\"[TIAB] OR \"Retention, Psychology\"[MeSH Terms]) AND (\"Education, Medical\"[MeSH Terms] OR \"medical education\"[TIAB] OR \"medical student\"[TIAB] OR \"medical students\"[TIAB] OR \"undergraduate medical education\"[TIAB] OR \"graduate medical education\"[TIAB] OR \"health professions education\"[TIAB]) AND (\"Systematic Review\"[Publication Type] OR \"Meta-Analysis\"[Publication Type] OR \"systematic review\"[TIAB] OR \"meta-analysis\"[TIAB] OR \"meta analysis\"[TIAB])",
+  "removed_clause": " OR \"Spaced Repetition\"[MeSH Terms]",
+  "original_esearch_result": {
+    "count": "5",
+    "idlist": ["36306371", "39388234", "28843958", "42866698", "42468294"],
+    "warninglist": {
+      "phrasesignored": [],
+      "quotedphrasesnotfound": ["\"Spaced Repetition\"[MeSH Terms]"],
+      "outputmessages": []
+    }
+  },
+  "adjusted_esearch_result": {
+    "count": "5",
+    "idlist": ["36306371", "39388234", "28843958", "42866698", "42468294"]
+  }
+}
