@@ -46,7 +46,7 @@ def example_basic_search():
     # 配置
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -84,7 +84,7 @@ def example_download_by_doi():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -116,7 +116,7 @@ def example_oa_classification():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -154,7 +154,7 @@ def example_batch_download():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -194,7 +194,7 @@ def example_get_statistics():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -235,7 +235,7 @@ def example_search_and_download():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -273,7 +273,7 @@ async def example_async_operations():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -312,7 +312,7 @@ def example_error_handling():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0
     }
 
@@ -344,7 +344,7 @@ def example_complete_workflow():
 
     config = {
         "pdf_download_dir": "api_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0,
         "timeout": 60
     }

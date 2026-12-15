@@ -196,7 +196,7 @@ class PDFDownloaderAPI:
     提供统一的文献搜索、下载、OA分类和统计功能
 
     使用示例:
-        >>> config = {"pdf_download_dir": "downloads", "ncbi_api_key": "your_key"}
+        >>> config = {"pdf_download_dir": "downloads"}
         >>> api = PDFDownloaderAPI(config)
         >>> result = api.search("pancreatic tumor", max_results=10)
         >>> print(f"找到 {result.total_count} 篇文献")
@@ -633,7 +633,7 @@ if __name__ == "__main__":
     # 测试配置
     config = {
         "pdf_download_dir": "api_test_downloads",
-        "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",
+        "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
         "rate_limit": 2.0,
         "timeout": 60
     }

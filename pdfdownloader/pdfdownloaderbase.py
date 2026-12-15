@@ -23,27 +23,12 @@ import threading
 
 # Azure OpenAI配置
 AZURE_OPENAI_CONFIG = {
-    "endpoint": "https://athena13.openai.azure.com/",
+    "endpoint": os.getenv("AZURE_OPENAI_ENDPOINT", ""),
     "model_name": "gpt-5",
-    "deployment": "gpt-5",
-    "subscription_key": os.environ.get("AZURE_OPENAI_API_KEY", "As71bnQt4E6fzidPariVr5VcJkChJhYuTaQpq1R5Bg2qZUXMz9mGJQQJ99BHACHYHv6XJ3w3AAABACOGq2ud"),
-    "api_version": "2024-12-01-preview"
+    "deployment": os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-5"),
+    "subscription_key": os.getenv("AZURE_OPENAI_API_KEY", ""),
+    "api_version": os.getenv("AZURE_OPENAI_API_VERSION", "2024-12-01-preview")
 }
-
-# 添加配置验证
-if not AZURE_OPENAI_CONFIG["subscription_key"]:
-    logging.warning("Azure OpenAI API key未配置，将使用备用检索策略")
-    # 可以在这里设置一个标志，避免重复调用失败的API
-
-# 配置日志级别为DEBUG以查看详细日志
-logging.basicConfig(
-    level=logging.DEBUG,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(),  # 输出到控制台
-        logging.FileHandler('pdf_downloader_debug.log', encoding='utf-8')  # 输出到文件
-    ]
-)
 
 # API配置
 PUBMED_API_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -51,19 +36,8 @@ SEMANTIC_SCHOLAR_API_URL = os.getenv(
     "SEMANTICSCHOLAR_SEARCH_URL",
     "https://api.semanticscholar.org/graph/v1/paper/search"
 )
-SEMANTIC_SCHOLAR_API_KEY = os.getenv(
-    "SEMANTICSCHOLAR_ACCESS_KEY",
-    "mWYykOmadM3V4ojt2Fbh91nSlx1C5d9Z4mTTc6sB"
-)
+SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTICSCHOLAR_ACCESS_KEY", "")
 
-# Semantic Scholar API配置说明：
-# 1. 注册API key：访问 https://www.semanticscholar.org/product/api
-# 2. 选择适合的计划：
-#    - 免费版：每月100次请求
-#    - 专业版：每月10,000次请求
-# 3. 获取API key后，可以通过以下方式配置：
-#    - 环境变量：SEMANTICSCHOLAR_ACCESS_KEY
-#    - 代码配置：在UnifiedLiteratureSearcher中传入semantic_scholar_api_key
 
 @dataclass
 class Literature:
@@ -192,7 +166,7 @@ class BaseLiteratureSearcher:
                     sleep(wait_time)
                     return self._make_request(url, params, headers, retry_count + 1)
                 else:
-                    logging.error(f"达到最大重试次数，请求失败: {url}")
+                    logging.error(f"达到最大重试次数，请求失败: {url.split('?', 1)[0]}")
                     return {}
 
             # 处理其他HTTP错误
@@ -201,7 +175,7 @@ class BaseLiteratureSearcher:
 
         except requests.exceptions.HTTPError as e:
             if response.status_code == 401:
-                logging.error(f"API认证失败: {str(e)}")
+                logging.error(f"API认证失败: {type(e).__name__}")
                 return {}
             elif response.status_code == 403:
                 if retry_count < self.max_retries:
@@ -210,7 +184,7 @@ class BaseLiteratureSearcher:
                     sleep(wait_time)
                     return self._make_request(url, params, headers, retry_count + 1)
                 else:
-                    logging.error(f"403权限不足，达到最大重试次数: {str(e)}")
+                    logging.error(f"403权限不足，达到最大重试次数: {type(e).__name__}")
                     return {}
             elif response.status_code >= 500:
                 # 服务器错误，可以重试
@@ -220,10 +194,10 @@ class BaseLiteratureSearcher:
                     sleep(wait_time)
                     return self._make_request(url, params, headers, retry_count + 1)
                 else:
-                    logging.error(f"服务器错误，达到最大重试次数: {str(e)}")
+                    logging.error(f"服务器错误，达到最大重试次数: {type(e).__name__}")
                     return {}
             else:
-                logging.error(f"HTTP错误: {str(e)}")
+                logging.error(f"HTTP错误: {type(e).__name__}")
                 return {}
 
         except requests.exceptions.ConnectionError as e:
@@ -233,7 +207,7 @@ class BaseLiteratureSearcher:
                 sleep(wait_time)
                 return self._make_request(url, params, headers, retry_count + 1)
             else:
-                logging.error(f"连接错误，达到最大重试次数: {str(e)}")
+                logging.error(f"连接错误，达到最大重试次数: {type(e).__name__}")
                 return {}
 
         except requests.exceptions.Timeout as e:
@@ -243,14 +217,14 @@ class BaseLiteratureSearcher:
                 sleep(wait_time)
                 return self._make_request(url, params, headers, retry_count + 1)
             else:
-                logging.error(f"请求超时，达到最大重试次数: {str(e)}")
+                logging.error(f"请求超时，达到最大重试次数: {type(e).__name__}")
                 return {}
 
         except requests.exceptions.RequestException as e:
-            logging.error(f"请求失败: {str(e)}")
+            logging.error(f"请求失败: {type(e).__name__}")
             return {}
         except json.JSONDecodeError as e:
-            logging.error(f"JSON解析失败: {str(e)}")
+            logging.error(f"JSON解析失败: {type(e).__name__}")
             return {}
 
     def _parse_literature(self, raw_data: Any) -> Literature:
@@ -268,7 +242,7 @@ class PubMedSearcher(BaseLiteratureSearcher):
         super().__init__(api_key, rate_limit=rate_limit)
         self.base_url = PUBMED_API_BASE
         # PubMed使用API key可以提高请求限制
-        self.api_key = api_key or os.environ.get("NCBI_API_KEY","487487800074f514b0b023a362ba8caab408")
+        self.api_key = api_key or os.getenv("NCBI_API_KEY", "")
 
     def search(self, query: str, max_results: int = 50, **kwargs) -> List[Literature]:
         """
@@ -363,10 +337,10 @@ class PubMedSearcher(BaseLiteratureSearcher):
             return literature_list
 
         except requests.exceptions.RequestException as e:
-            logging.error(f"请求PubMed详情失败: {str(e)}")
+            logging.error(f"请求PubMed详情失败: {type(e).__name__}")
             return []
         except ET.ParseError as e:
-            logging.error(f"解析PubMed XML失败: {str(e)}")
+            logging.error(f"解析PubMed XML失败: {type(e).__name__}")
             return []
 
     def _parse_literature(self, raw_data: ET.Element) -> Optional[Literature]:
@@ -482,7 +456,7 @@ class PubMedSearcher(BaseLiteratureSearcher):
             )
 
         except Exception as e:
-            logging.error(f"解析PubMed XML文献数据失败: {str(e)}")
+            logging.error(f"解析PubMed XML文献数据失败: {type(e).__name__}")
             return None
 
     def _batch_pmids(self, pmids: List[str], batch_size: int = 20) -> List[List[str]]:
@@ -542,13 +516,13 @@ class PubMedSearcher(BaseLiteratureSearcher):
             return None
 
         except requests.exceptions.RequestException as e:
-            logging.error(f"通过PMID检索文献失败 - PMID: {pmid}, 错误: {str(e)}")
+            logging.error(f"通过PMID检索文献失败 - PMID: {pmid}, 错误: {type(e).__name__}")
             return None
         except ET.ParseError as e:
-            logging.error(f"解析PubMed XML失败 - PMID: {pmid}, 错误: {str(e)}")
+            logging.error(f"解析PubMed XML失败 - PMID: {pmid}, 错误: {type(e).__name__}")
             return None
         except Exception as e:
-            logging.error(f"通过PMID检索文献时发生意外错误 - PMID: {pmid}, 错误: {str(e)}")
+            logging.error(f"通过PMID检索文献时发生意外错误 - PMID: {pmid}, 错误: {type(e).__name__}")
             return None
 
 
@@ -2495,7 +2469,7 @@ class LiteratureSearchGenerator:
                     )
             else:
                 self.model = config["deployment"]
-                if config.get("subscription_key"):
+                if config.get("subscription_key") and config.get("endpoint"):
                     self.client = AzureOpenAI(
                         azure_endpoint=config["endpoint"],
                         api_key=config["subscription_key"],

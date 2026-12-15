@@ -420,21 +420,18 @@ class RobustUnifiedPDFDownloader:
 
     def _init_success_tracker(self):
         """初始化成功率统计器"""
-        try:
-            # 动态导入SuccessRateTracker
-            spec = importlib.util.spec_from_file_location("pdf_success_optimizer",
-                                                         os.path.join(os.path.dirname(__file__),
-                                                                      "..", "pdf_success_optimizer.py"))
-            pdf_success_optimizer = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(pdf_success_optimizer)
-            self.SuccessRateTracker = pdf_success_optimizer.SuccessRateTracker
-
-            cache_file = os.path.join(self.download_dir, "success_rate_cache.json")
-            self.success_tracker = self.SuccessRateTracker(cache_file)
-            logging.info("成功率统计器初始化完成")
-        except Exception as e:
-            logging.error(f"Failed to initialize success tracker: {e}")
-            self.success_tracker = None
+        self.success_tracker = None
+        tracker_path = os.path.join(os.path.dirname(__file__), "..", "pdf_success_optimizer.py")
+        if os.path.isfile(tracker_path):
+            try:
+                spec = importlib.util.spec_from_file_location("pdf_success_optimizer", tracker_path)
+                pdf_success_optimizer = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(pdf_success_optimizer)
+                self.SuccessRateTracker = pdf_success_optimizer.SuccessRateTracker
+                cache_file = os.path.join(self.download_dir, "success_rate_cache.json")
+                self.success_tracker = self.SuccessRateTracker(cache_file)
+            except Exception as error:
+                logging.error("Failed to initialize success tracker: %s", error)
 
         # 初始化下载统计追踪器
         self._init_download_statistics()

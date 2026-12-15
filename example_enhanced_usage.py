@@ -22,7 +22,7 @@ for handler in logging.root.handlers[:]:
 
 # 配置日志记录到文件
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(name)s - %(message)s',
     handlers=[
         logging.FileHandler(log_file, encoding='utf-8', mode='w'),
@@ -76,7 +76,7 @@ def example_basic_search_with_stats():
         # 配置下载器
         config = {
             "pdf_download_dir": "example_enhanced_downloads",
-            "ncbi_api_key": "1a24b514e8f210e4c1b91e0cf50602055408",  # 您的NCBI API KEY
+            "ncbi_api_key": os.getenv("NCBI_API_KEY", ""),
             "rate_limit": 2.0,  # 增加速率限制到2秒，减少403错误
             "max_retries": 5,  # 增加重试次数
             "timeout": 60  # 增加超时时间

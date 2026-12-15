@@ -1,0 +1,20 @@
+# Python and local settings
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.DS_Store
+.pytest_cache/
+
+# Local output and caches
+*.log
+*.part
+*.pdf
+downloads/
+*_downloads/
+pdf_url_cache.json
+pdf_url_cache.json.lock
+success_rate_cache.json
